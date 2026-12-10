@@ -266,7 +266,7 @@ export function validateIdentificationKeys(
   if (requiredKeys.some((key) => key.length === 0)) {
     return {
       isValid: false,
-      error: "Entre au moins deux clés d'identification.",
+      error: "Entrez au moins deux codes.",
     };
   }
 
@@ -276,7 +276,7 @@ export function validateIdentificationKeys(
   if (invalidKeys.length > 0) {
     return {
       isValid: false,
-      error: "Une ou plusieurs clés ne sont pas valides.",
+      error: "Un ou plusieurs codes ne sont pas valides.",
     };
   }
 
@@ -285,7 +285,7 @@ export function validateIdentificationKeys(
   if (new Set(validKeys).size !== validKeys.length) {
     return {
       isValid: false,
-      error: "Chaque personne doit utiliser une clé différente.",
+      error: "Chaque personne doit utiliser un code différent.",
     };
   }
 
@@ -299,7 +299,7 @@ export function validateIdentificationKeys(
   if (!allKeysAreInSameConditionAndGroup) {
     return {
       isValid: false,
-      error: "Les clés doivent appartenir à la même condition et au même groupe.",
+      error: "Les codes doivent appartenir à la même condition et au même groupe.",
     };
   }
 

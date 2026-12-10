@@ -2,6 +2,29 @@
 
 > Fork of Eglantine Vialaneix's AI Tools, adding conditions C4 to C7 for a study of transparency and students' mental models of machine learning. C1 to C3 are the original activity.
 
+## `adult-version` branch: the version for adults new to AI
+
+This branch is `trial-run-black-box` with the fixes from the 12 November trial and a plainer tone, for adults who are not fluent in AI. The flow, the conditions, the model, the keys and the saved data are unchanged; only wording and look change. To run it, follow the `trial-run-black-box` steps below with `git switch adult-version` (the start page tab is now called **Participants**).
+
+**Fixes from the trial run**
+
+- **The score is the program's** (students read its 3/10 as their own): the counting page is titled "Le score du programme", says "Ce score est celui du programme, pas le vôtre", and every column and box says "du programme" ("Réponse du programme", "Le programme a-t-il juste ?", "Réponses justes du programme").
+- **"Taux de bonnes réponses" instead of "Précision"**, with a worked example that is not the real answer (8 out of 20 → 40 %). The training summary shows the same name.
+- **The tree reads as the program's questions, not as a description of the dinosaur**: each card says "Le programme demande :" with a plain question ("Poids ≥ 4 000 kg ?"), each leaf "Le programme répond :", and on the lit-up path each question shows the dinosaur's own value and the answer ("Psittacosaurus : 50 kg → non"), on the tree page and on the evaluation cards. The saved `TrainedTree` keeps the old question format.
+- **Clickable and static things look different** (`app/lib/uiStyle.ts`): things you can click (tree questions on the Gini page, dinosaur cards) have a light blue outline and a hand cursor. Labels you cannot click (OUI/NON, diet tags, feature names) are flat, with no pill shape or shadow.
+- **Diet colours are no longer red and green**: carnivore is violet and herbivore ochre everywhere (tags, sheet stamps, tables, Run 1 stamp, Gini picture). Green and red now only mean right and wrong.
+
+**Less childish, plainer wording**
+
+- "vous" everywhere instead of "tu" (Run 1 already used it). Buttons are neutral: "Revoir les consignes" (was "Euh je dois faire quoi déjà ?"), "Compris", "Commencer", "Vérifier mes calculs", "Enregistrer et terminer". No emojis.
+- One word for the model: **programme** (Run 1's word) instead of switching between modèle, algorithme and programme. The tree is presented as "l'intérieur du programme".
+- No leading words, like the paper sheets: removed "apprendre / apprend à reconnaître", "règles" and "jamais rencontrés / jamais vu" (new dinosaurs are "pas dans les données d'entraînement").
+- Plain intro instead of the "Ta mission : tu es archéologue" role play: what the activity is, its 4 steps and its length (`ESTIMATED_MINUTES` in `app/page.tsx`, 15 by default). The archaeologists stay as the source of the labels.
+- Plain light grey background instead of the jungle pictures, and the Geist font (the CSS used to force Arial).
+- The PNG hints in `public/Hints` (step strips, trophy and poop emoji, red/green labels) are replaced by drawings in the page (`app/components/StepVisuals.tsx`): a strip of the 4 steps at the top of every instruction box, and small diagrams for labelling, training, evaluation and the Gini impurity.
+
+Screens only used by C1 to C3 (C1's labelling, feature selection and tree builder, in the `pageWB.tsx` files and `feature_selection/pageBB.tsx`) keep their old look and still have about ten "tu" sentences; the screens they share with C4 to C7 are updated.
+
 ## `trial-run-black-box` branch: the version for the trial
 
 This branch is `trial-run` with the black-box step of `black-box-step` added at the start, for a trial where each group works on its own computer (no network needed). The goal is an activity of 25 to 30 minutes, with a paper pre/post sheet instead of questions inside the app, and timing data to find where groups get stuck. `trial-run` and `black-box-step` stay as they were.
@@ -20,7 +43,7 @@ This branch is `trial-run` with the black-box step of `black-box-step` added at 
 
 1. On each computer, once before class: clone the repository, `git switch trial-run-black-box`, then follow [Getting Started](#getting-started) (`npm install`, `npm run setup:backend`).
 2. On the day, on each computer: `npm run dev:backend` in one terminal, `npm run dev` in another, then open http://localhost:3000.
-3. Stay on the **Élèves** tab and type the group's keys (the third key is optional, so groups of 2 leave it empty):
+3. Stay on the **Élèves** tab (**Participants** on `adult-version`) and type the group's keys (the third key is optional, so groups of 2 leave it empty):
 
    | Computer | Condition | Keys |
    |---|---|---|
@@ -179,7 +202,7 @@ To ensure data collection, a set of user keys was created in order to assigned t
 
 The third user key is always optional.
 
-Quicker for testing: the start page has three tabs. "Élèves" is where groups enter their keys (the default, used in class). "Sessions" shows the time per screen of every session (see [Time per screen](#time-per-screen-trial-run)). "Tester une condition" shows the new activities (C4 to C7) as a 2×2 grid and the original activity (C1 to C3, kept as the reference), each card saying what is visible; one click starts that condition with its developer keys (group "dev"). After the choice, a "Mode test" badge names the condition and "Changer" goes back.
+Quicker for testing: the start page has three tabs. "Élèves" ("Participants" on `adult-version`) is where groups enter their keys (the default, used in class). "Sessions" shows the time per screen of every session (see [Time per screen](#time-per-screen-trial-run)). "Tester une condition" shows the new activities (C4 to C7) as a 2×2 grid and the original activity (C1 to C3, kept as the reference), each card saying what is visible; one click starts that condition with its developer keys (group "dev"). After the choice, a "Mode test" badge names the condition and "Changer" goes back.
 
 ### Conditions C4 to C7 (same actions, different transparency)
 

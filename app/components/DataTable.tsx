@@ -133,7 +133,7 @@ function dropPositionFromEvent(event: DragEvent<HTMLTableCellElement>): DropPosi
 function stickyIdentityStyle(header: string, isHeader: boolean, orderedHeaders: string[]): CSSProperties | undefined {
   if (header === NAME_COLUMN) {
     return {
-      backgroundColor: isHeader ? "#eaf7e8" : "#f1fbef",
+      backgroundColor: isHeader ? "#e9ebef" : "#f3f4f6",
       left: 0,
       minWidth: NAME_COLUMN_WIDTH,
       position: "sticky",
@@ -145,7 +145,7 @@ function stickyIdentityStyle(header: string, isHeader: boolean, orderedHeaders: 
 
   if (header === LABEL_COLUMN) {
     return {
-      backgroundColor: isHeader ? "#eaf7e8" : "#f1fbef",
+      backgroundColor: isHeader ? "#e9ebef" : "#f3f4f6",
       left: orderedHeaders.includes(NAME_COLUMN) ? NAME_COLUMN_WIDTH : 0,
       minWidth: LABEL_COLUMN_WIDTH,
       position: "sticky",
@@ -179,12 +179,13 @@ function dietValueClassName(header: string, value: unknown) {
     return "";
   }
 
+  // Diet colours, kept apart from right/wrong green and red (app/lib/uiStyle.ts).
   if (value === "carnivore") {
-    return "font-bold text-[#d92d20]";
+    return "font-bold text-[#4c2a8a]";
   }
 
   if (value === "herbivore") {
-    return "font-bold text-[#0a7f38]";
+    return "font-bold text-[#7a4206]";
   }
 
   return "";
@@ -237,7 +238,7 @@ export function DataTable<TRow extends Record<string, unknown>>({
               <th
                 key={header}
                 className={`relative whitespace-nowrap border-b border-[#dedee0] px-[12px] py-[10px] font-semibold ${dropRingClass} ${
-                  isLockedColumn(header) ? "shadow-[1px_0_0_#cfe5ca]" : ""
+                  isLockedColumn(header) ? "shadow-[1px_0_0_#d4d4d8]" : ""
                 } ${
                   getHeaderClassName?.(header, columnIndex, visibleHeaders) ?? ""
                 }`}
@@ -320,7 +321,7 @@ export function DataTable<TRow extends Record<string, unknown>>({
                 <td
                   key={header}
                   className={`whitespace-nowrap border-b border-[#ededf0] px-[12px] py-[9px] text-[#27272a] ${
-                    isLockedColumn(header) ? "shadow-[1px_0_0_#d8ecd2]" : ""
+                    isLockedColumn(header) ? "shadow-[1px_0_0_#e4e4e7]" : ""
                   } ${
                     getCellClassName?.(row, header, rowIndex, columnIndex, visibleHeaders) ?? ""
                   }`}

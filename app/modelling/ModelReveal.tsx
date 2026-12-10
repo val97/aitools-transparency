@@ -3,6 +3,8 @@
 import Image from "next/image";
 import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ActivityInstructionsOverlay, GiniInstructionsContent } from "@/app/components";
+import { DietTag } from "@/app/components/DietTag";
+import { CLICKABLE_CARD_CLASS, RIGHT_COLOR, SELECTED_CARD_CLASS, STATIC_CARD_CLASS, WRONG_COLOR } from "@/app/lib/uiStyle";
 import { dinoPictureSrc } from "@/app/lib/dinoPictures";
 import { logAction, type TrainedTreeNode } from "@/app/lib/experimentCollection";
 import { type PredictionTableRow, type TrainingTableRow } from "./tableRows";
@@ -48,7 +50,7 @@ const TAG_TONE_CLASS_NAMES: Record<NodeTag["tone"], string> = {
 
 function TagPill({ tag }: { tag: NodeTag }) {
   return (
-    <span className={`inline-flex min-h-[24px] items-center rounded-full px-[8px] text-[12px] font-semibold ${TAG_TONE_CLASS_NAMES[tag.tone]}`}>
+    <span className={`inline-flex min-h-[22px] items-center rounded-[6px] px-[8px] text-[12px] font-semibold ${TAG_TONE_CLASS_NAMES[tag.tone]}`}>
       {tag.label}
     </span>
   );
@@ -70,6 +72,7 @@ function formatValue(value: string | number | boolean | undefined) {
   return String(value);
 }
 
+// Kept as is for the saved data (TrainedTree keys).
 function formatQuestion(split: WhiteBoxGiniResult) {
   if (split.operator === "gte") {
     return `${split.feature} ≥ ${split.value}`;
@@ -77,6 +80,58 @@ function formatQuestion(split: WhiteBoxGiniResult) {
 
   return `${split.feature} = ${formatValue(split.value)}`;
 }
+
+// "poids (kg)" -> { name: "Poids", unit: "kg" }.
+function splitFeatureName(feature: string) {
+  const match = feature.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+  const name = (match ? match[1] : feature).trim();
+
+  return { name: name.charAt(0).toUpperCase() + name.slice(1), unit: match ? match[2] : "" };
+}
+
+function formatNumber(value: string | number | boolean) {
+  const number = Number(value);
+
+  return Number.isFinite(number) ? number.toLocaleString("fr-FR") : String(value);
+}
+
+// How a question reads on screen: "Poids ≥ 4 000 kg ?", "Période : Jurassique supérieur ?", "Bipède ?".
+export function displayQuestion(split: WhiteBoxGiniResult) {
+  const { name, unit } = splitFeatureName(split.feature);
+
+  if (split.operator === "gte") {
+    return `${name} ≥ ${formatNumber(split.value)}${unit ? ` ${unit}` : ""} ?`;
+  }
+
+  if (isBooleanValue(split.value)) {
+    return String(split.value).toLowerCase() === "true" ? `${name} ?` : `Pas ${name.toLowerCase()} ?`;
+  }
+
+  return `${name} : ${formatValue(split.value)} ?`;
+}
+
+// A dinosaur's own value for a feature: "50 kg", "oui", "Crétacé inférieur".
+function displayFeatureValue(feature: string, value: string | number | boolean | undefined) {
+  if (value === undefined) {
+    return "";
+  }
+
+  if (isBooleanValue(value)) {
+    return String(value).toLowerCase() === "true" ? "oui" : "non";
+  }
+
+  const { unit } = splitFeatureName(feature);
+
+  return unit && Number.isFinite(Number(value)) ? `${formatNumber(value)} ${unit}` : String(value);
+}
+
+// The dinosaur whose path is lit up: each question on its path shows the
+// dinosaur's own value and the answer, so the path reads as the program's
+// checks and not as a description of the dinosaur.
+export type TreeFocus = {
+  name: string;
+  row: Record<string, string | number | boolean | undefined>;
+};
 
 export function collectionTreeFromWhiteBoxNodes(nodes: WhiteBoxTreeNode[]): TrainedTreeNode | null {
   const nodesById = new Map(nodes.map((node) => [node.id, node]));
@@ -107,13 +162,9 @@ export function collectionTreeFromWhiteBoxNodes(nodes: WhiteBoxTreeNode[]): Trai
 
 function NodeCounts({ node }: { node: WhiteBoxTreeNode }) {
   return (
-    <div className="flex w-full gap-[6px]">
-      <span className="flex min-h-[28px] flex-1 items-center justify-center rounded-full bg-[#ff383c] px-[8px] text-[13px] font-medium text-white">
-        Carnivores: {node.counts?.carnivores ?? 0}
-      </span>
-      <span className="flex min-h-[28px] flex-1 items-center justify-center rounded-full bg-[#17c964] px-[8px] text-[13px] font-medium text-white">
-        Herbivores: {node.counts?.herbivores ?? 0}
-      </span>
+    <div className="grid w-full grid-cols-2 gap-[6px]">
+      <DietTag diet="carnivore" block>Carnivores : {node.counts?.carnivores ?? 0}</DietTag>
+      <DietTag diet="herbivore" block>Herbivores : {node.counts?.herbivores ?? 0}</DietTag>
     </div>
   );
 }
@@ -142,8 +193,9 @@ function GiniList({ node }: { node: WhiteBoxTreeNode }) {
   );
 }
 
-// Same look as the C1 tree (pageWB.tsx): white cards, NON/OUI pills and
-// elbow connectors, scaled down to fit the panel without scrolling.
+// White cards and elbow connectors, scaled down to fit the panel without
+// scrolling. NON/OUI are flat labels (not pills), since they cannot be clicked;
+// question cards get the clickable outline only where they can be clicked.
 const SURFACE_SHADOW =
   "shadow-[0_2px_8px_rgba(0,0,0,0.06),0_-6px_12px_rgba(0,0,0,0.03),0_14px_28px_rgba(0,0,0,0.08)]";
 
@@ -161,6 +213,7 @@ function RevealNode({
   onSelectNode,
   showsCounts,
   nodeTags,
+  focus,
 }: {
   node: WhiteBoxTreeNode;
   nodesById: Map<string, WhiteBoxTreeNode>;
@@ -169,17 +222,19 @@ function RevealNode({
   onSelectNode?: (nodeId: string) => void;
   showsCounts: boolean;
   nodeTags?: Map<string, NodeTag[]>;
+  focus?: TreeFocus;
 }) {
   const isHighlighted = highlightedIds.has(node.id);
   const noNode = node.leftId ? nodesById.get(node.leftId) : undefined;
   const yesNode = node.rightId ? nodesById.get(node.rightId) : undefined;
-  const cardClassName = `relative flex flex-col rounded-[24px] bg-white text-left ${SURFACE_SHADOW} transition ${
-    isHighlighted ? "ring-[3px] ring-[#006fee]" : ""
-  } ${onSelectNode ? "cursor-pointer hover:ring-[3px] hover:ring-[#006fee]/50" : "cursor-default"}`;
+  const cardClassName = `relative flex flex-col rounded-[20px] bg-white text-left ${SURFACE_SHADOW} ${
+    onSelectNode ? CLICKABLE_CARD_CLASS : STATIC_CARD_CLASS
+  } ${isHighlighted ? "ring-[3px] ring-[#006fee]" : ""}`;
   const branchClassName = (isTaken: boolean) =>
-    `flex min-h-[32px] items-center justify-center rounded-full px-[12px] text-[14px] font-medium ${
-      isTaken ? "bg-[#006fee] text-white" : "bg-[#ebebec] text-[#18181b]"
+    `flex min-h-[26px] items-center justify-center border-b-2 text-[13px] font-semibold uppercase tracking-wide ${
+      isTaken ? "border-[#006fee] text-[#006fee]" : "border-[#e4e4e7] text-[#a1a1aa]"
     }`;
+  const childProps = { nodesById, highlightedIds, dinosaursByLeaf, onSelectNode, showsCounts, nodeTags, focus };
 
   if (node.selectedSplit && noNode && yesNode) {
     return (
@@ -188,7 +243,7 @@ function RevealNode({
           type="button"
           data-reveal-node={node.id}
           data-tree-node-card={node.id}
-          className={`${cardClassName} w-[300px] gap-[14px] p-[20px]`}
+          className={`${cardClassName} w-[320px] gap-[8px] p-[14px]`}
           disabled={!onSelectNode}
           onClick={() => onSelectNode?.(node.id)}
         >
@@ -197,10 +252,20 @@ function RevealNode({
               {nodeTags.get(node.id)?.map((tag) => <TagPill key={tag.label} tag={tag} />)}
             </span>
           ) : null}
-          <span className="text-[16px] font-medium leading-[1.4] text-[#18181b]">
-            {formatQuestion(node.selectedSplit)} ?
+          <span className="flex flex-col">
+            <span className="text-[12px] font-medium text-[#71717a]">Le programme demande :</span>
+            <span className="text-[16px] font-semibold leading-[1.35] text-[#18181b]">
+              {displayQuestion(node.selectedSplit)}
+            </span>
           </span>
-          <span className="grid w-full grid-cols-2 gap-[8px]">
+          {focus && isHighlighted && (
+            <span className="rounded-[8px] bg-[#eaf3ff] px-[10px] py-[3px] text-[13px] leading-[1.35] text-[#18181b]">
+              {focus.name} : <strong>{displayFeatureValue(node.selectedSplit.feature, focus.row[node.selectedSplit.feature])}</strong>
+              {" → "}
+              <strong className="text-[#006fee]">{highlightedIds.has(yesNode.id) ? "oui" : "non"}</strong>
+            </span>
+          )}
+          <span className="grid w-full grid-cols-2 gap-[24px] px-[16px]">
             <span data-tree-branch-button={`${node.id}:no`} className={branchClassName(isHighlighted && highlightedIds.has(noNode.id))}>
               NON
             </span>
@@ -209,26 +274,10 @@ function RevealNode({
             </span>
           </span>
         </button>
-        <div className="h-[48px]" aria-hidden="true" />
+        <div className="h-[36px]" aria-hidden="true" />
         <div className="flex items-start justify-center gap-[40px]">
-          <RevealNode
-            node={noNode}
-            nodesById={nodesById}
-            highlightedIds={highlightedIds}
-            dinosaursByLeaf={dinosaursByLeaf}
-            onSelectNode={onSelectNode}
-            showsCounts={showsCounts}
-            nodeTags={nodeTags}
-          />
-          <RevealNode
-            node={yesNode}
-            nodesById={nodesById}
-            highlightedIds={highlightedIds}
-            dinosaursByLeaf={dinosaursByLeaf}
-            onSelectNode={onSelectNode}
-            showsCounts={showsCounts}
-            nodeTags={nodeTags}
-          />
+          <RevealNode node={noNode} {...childProps} />
+          <RevealNode node={yesNode} {...childProps} />
         </div>
       </div>
     );
@@ -242,22 +291,19 @@ function RevealNode({
       type="button"
       data-reveal-node={node.id}
       data-tree-node-card={node.id}
-      className={`${cardClassName} w-[180px] gap-[10px] p-[18px]`}
+      className={`${cardClassName} w-[190px] gap-[8px] p-[14px]`}
       disabled={!onSelectNode}
       onClick={() => onSelectNode?.(node.id)}
     >
-      <span className="text-[16px] font-medium leading-[1.4] text-[#18181b]">
-        {prediction === "carnivore" ? "Carnivore" : "Herbivore"}
+      <span className="flex flex-wrap items-center gap-[6px]">
+        <span className="text-[12px] font-medium text-[#71717a]">Le programme répond :</span>
+        <DietTag diet={prediction} />
       </span>
       {showsCounts && (
-      <span className="flex flex-col gap-[6px]">
-        <span className="flex min-h-[28px] items-center justify-center rounded-full bg-[#ff383c] px-[10px] text-[13px] font-medium text-white">
-          Carnivores: {node.counts?.carnivores ?? 0}
+        <span className="flex flex-col gap-[4px]">
+          <DietTag diet="carnivore" size="sm" block>Carnivores : {node.counts?.carnivores ?? 0}</DietTag>
+          <DietTag diet="herbivore" size="sm" block>Herbivores : {node.counts?.herbivores ?? 0}</DietTag>
         </span>
-        <span className="flex min-h-[28px] items-center justify-center rounded-full bg-[#17c964] px-[10px] text-[13px] font-medium text-white">
-          Herbivores: {node.counts?.herbivores ?? 0}
-        </span>
-      </span>
       )}
       {names.length > 0 && (
         <ul className="list-disc pl-[18px] text-[13px] leading-[1.4] text-[#71717a]">
@@ -277,6 +323,7 @@ export function ModelTreeView({
   onSelectNode,
   showsCounts = true,
   nodeTags,
+  focus,
 }: {
   nodes: WhiteBoxTreeNode[];
   highlightedIds: Set<string>;
@@ -285,6 +332,8 @@ export function ModelTreeView({
   // The training counts; off in evaluation, where the leaves list new dinosaurs.
   showsCounts?: boolean;
   nodeTags?: Map<string, NodeTag[]>;
+  // The dinosaur whose path is lit up, to show its values on that path.
+  focus?: TreeFocus;
 }) {
   const nodesById = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
   const rootNode = nodesById.get("root") ?? nodes[0];
@@ -370,7 +419,7 @@ export function ModelTreeView({
 
       resizeObserver.disconnect();
     };
-  }, [nodes, highlightedIds, dinosaursByLeaf, nodeTags]);
+  }, [nodes, highlightedIds, dinosaursByLeaf, nodeTags, focus]);
 
   return (
     <div ref={frameRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
@@ -404,6 +453,7 @@ export function ModelTreeView({
               onSelectNode={onSelectNode}
               showsCounts={showsCounts}
               nodeTags={nodeTags}
+              focus={focus}
             />
           </div>
         </div>
@@ -433,13 +483,13 @@ function GuessComparison({
 
   return (
     <aside className="flex w-[290px] shrink-0 flex-col gap-[10px] overflow-auto rounded-[20px] bg-white p-[16px] shadow-[0_2px_8px_rgba(0,0,0,0.06),0_14px_28px_rgba(0,0,0,0.08)]">
-      <StepLabel number={1}>Compare avec ta devinette</StepLabel>
+      <StepLabel number={1}>Comparez avec votre estimation</StepLabel>
       <table className="w-full border-collapse text-left text-[13px] text-[#18181b]">
         <thead>
           <tr className="text-[#52525b]">
             <th className="px-[6px] py-[4px] font-medium">caractéristique</th>
-            <th className="px-[6px] py-[4px] text-center font-medium">toi</th>
-            <th className="px-[6px] py-[4px] text-center font-medium">l&apos;arbre</th>
+            <th className="px-[6px] py-[4px] text-center font-medium">vous</th>
+            <th className="px-[6px] py-[4px] text-center font-medium">le programme</th>
           </tr>
         </thead>
         <tbody>
@@ -450,7 +500,8 @@ function GuessComparison({
             return (
               <tr
                 key={feature}
-                className={`border-b border-white ${isGuessed === isUsed ? "bg-[#ecfdf3]" : "bg-[#fef0f0]"}`}
+                className="border-b border-white"
+                style={{ backgroundColor: isGuessed === isUsed ? RIGHT_COLOR.tint : WRONG_COLOR.tint }}
               >
                 <td className="px-[6px] py-[3px] font-medium">{feature}</td>
                 <td className="px-[6px] py-[3px] text-center">{isGuessed ? "cochée" : "—"}</td>
@@ -461,15 +512,15 @@ function GuessComparison({
         </tbody>
       </table>
       <p className="text-[12px] leading-[1.4] text-[#52525b]">
-        {`${matches} sur ${features.length} bien devinées. Vert: comme l'arbre. Rouge: différent.`}
+        {`${matches} sur ${features.length} comme le programme. Vert : pareil. Rouge : différent.`}
       </p>
 
       <div className="flex flex-col gap-[6px] rounded-[16px] bg-[#fffbeb] p-[10px]">
         <p className="text-[14px] font-semibold text-[#8a6100]">★ La plus importante</p>
         <div className="grid grid-cols-[auto_1fr] gap-x-[8px] gap-y-[2px] text-[13px] leading-[1.4] text-[#18181b]">
-          <span className="text-[#52525b]">Toi:</span>
+          <span className="text-[#52525b]">Vous :</span>
           <strong className="text-[#18181b]">{studentGuess.mostImportant || "—"}</strong>
-          <span className="text-[#52525b]">L&apos;arbre:</span>
+          <span className="text-[#52525b]">Le programme :</span>
           <strong className="text-[#18181b]">{mostImportantFeature}</strong>
         </div>
         <p
@@ -477,10 +528,10 @@ function GuessComparison({
             hasRightMostImportant ? "bg-[#e8faf0] text-[#0a7f38]" : "bg-[#fff1f1] text-[#b42318]"
           }`}
         >
-          {hasRightMostImportant ? "✓ Bien vu !" : "✗ Pas tout à fait"}
+          {hasRightMostImportant ? "✓ Pareil" : "✗ Différent"}
         </p>
         <p className="text-[12px] leading-[1.4] text-[#52525b]">
-          C&apos;est la première question de l&apos;arbre (★): tous les dinosaures y passent, et c&apos;est
+          C&apos;est la première question de l&apos;arbre (★) : tous les dinosaures y passent, et c&apos;est
           elle qui sépare le mieux les carnivores des herbivores.
         </p>
       </div>
@@ -509,10 +560,10 @@ function DinoPicker({
 
   return (
     <aside className="flex w-[230px] shrink-0 flex-col gap-[8px] overflow-auto rounded-[20px] bg-white p-[12px] shadow-[0_2px_8px_rgba(0,0,0,0.06),0_14px_28px_rgba(0,0,0,0.08)]">
-      <StepLabel number={2}>Clique sur un dinosaure: son chemin s&apos;allume en bleu.</StepLabel>
+      <StepLabel number={2}>Cliquez sur un dinosaure : son chemin s&apos;affiche en bleu dans l&apos;arbre.</StepLabel>
       {showsHint && (
-        <span className="animate-pulse self-start rounded-full bg-[#006fee] px-[10px] py-[2px] text-[12px] font-semibold text-white">
-          Essaie-en plusieurs !
+        <span className="animate-pulse self-start rounded-[6px] bg-[#006fee] px-[10px] py-[2px] text-[12px] font-semibold text-white">
+          Essayez-en plusieurs
         </span>
       )}
       <div className="grid grid-cols-2 gap-[6px]">
@@ -526,10 +577,8 @@ function DinoPicker({
               key={name || index}
               type="button"
               aria-pressed={isSelected}
-              className={`flex flex-col items-center rounded-[12px] border-2 px-[2px] py-[3px] transition ${
-                isSelected
-                  ? "border-[#006fee] bg-[#eaf3ff]"
-                  : "border-[#ebebec] bg-white hover:border-[#006fee]/50 hover:shadow-md"
+              className={`flex flex-col items-center rounded-[12px] px-[2px] py-[3px] ${
+                isSelected ? SELECTED_CARD_CLASS : `bg-white ${CLICKABLE_CARD_CLASS}`
               }`}
               onClick={() => onPick(index)}
             >
@@ -544,16 +593,13 @@ function DinoPicker({
       {selectedRow && (
         <div className="flex flex-col gap-[2px] rounded-[12px] bg-[#f5f5f5] px-[8px] py-[6px] text-[11px] leading-[1.35] text-[#18181b]">
           {prediction && (
-            <span className="text-[12px]">
-              {String(selectedRow.nom ?? "")} → l&apos;arbre prédit{" "}
-              <strong className={prediction === "carnivore" ? "text-[#ff383c]" : "text-[#0a7f38]"}>
-                {prediction === "carnivore" ? "Carnivore" : "Herbivore"}
-              </strong>
+            <span className="flex flex-wrap items-center gap-[4px] text-[12px]">
+              {String(selectedRow.nom ?? "")} → le programme répond <DietTag diet={prediction} size="sm" />
             </span>
           )}
           {features.map((feature) => (
             <span key={feature} className="text-[#52525b]">
-              {feature}: <strong className="text-[#18181b]">{formatValue(selectedRow[feature])}</strong>
+              {feature} : <strong className="text-[#18181b]">{formatValue(selectedRow[feature])}</strong>
             </span>
           ))}
         </div>
@@ -621,14 +667,14 @@ export function ModelReveal({
   const nodeTags = useMemo(() => {
     const tags = new Map<string, NodeTag[]>();
 
-    // Gini page: questions not opened yet pulse "Clique-moi".
+    // Gini page: questions not opened yet pulse "Cliquez pour voir le calcul".
     if (stage === "gini") {
       nodes.forEach((node) => {
         if (node.selectedSplit && node.leftId && node.rightId) {
           tags.set(node.id, [
             seenQuestionIds.has(node.id)
-              ? { label: "✓ vue", tone: "seen" }
-              : { label: "👆 Clique-moi", tone: "hint" },
+              ? { label: "✓ consultée", tone: "seen" }
+              : { label: "Cliquez pour voir le calcul", tone: "hint" },
           ]);
         }
       });
@@ -646,8 +692,8 @@ export function ModelReveal({
       tags.set(node.id, [
         ...(node.id === rootNode?.id ? [{ label: "★ la plus importante", tone: "star" as const }] : []),
         studentGuess.features.includes(feature)
-          ? { label: "✓ tu l'avais cochée", tone: "good" as const }
-          : { label: "✗ tu ne l'avais pas cochée", tone: "bad" as const },
+          ? { label: "✓ cochée par vous", tone: "good" as const }
+          : { label: "✗ pas cochée par vous", tone: "bad" as const },
       ]);
     });
 
@@ -680,6 +726,11 @@ export function ModelReveal({
       dinosaursByLeaf={dinosaursByLeaf}
       onSelectNode={stage === "gini" ? selectNode : undefined}
       nodeTags={nodeTags}
+      focus={
+        stage === "rules" && rows[selectedIndex]
+          ? { name: String(rows[selectedIndex].nom ?? ""), row: rows[selectedIndex] as TreeFocus["row"] }
+          : undefined
+      }
     />
   );
 
@@ -720,35 +771,35 @@ export function ModelReveal({
     <div className="flex min-h-0 w-full flex-1 gap-[20px]">
       {tree}
       <aside className={`${PANEL_CLASS_NAME} overflow-auto`}>
-        <StepLabel number={1}>Clique sur les questions de l&apos;arbre (👆) pour voir les calculs.</StepLabel>
+        <StepLabel number={1}>Cliquez sur les questions de l&apos;arbre (cadres bleus) pour voir les calculs.</StepLabel>
         <p className="text-[13px] font-medium text-[#52525b]">
-          Questions regardées: {seenQuestionIds.size}/{questionCount}
+          Questions consultées : {seenQuestionIds.size}/{questionCount}
         </p>
         {selectedNode && (
           <>
             <p className="rounded-[12px] bg-[#f5f5f5] px-[12px] py-[8px] text-[16px] font-semibold leading-[1.4] text-[#18181b]">
               {hasQuestion && selectedNode.selectedSplit
-                ? `${formatQuestion(selectedNode.selectedSplit)} ?`
-                : `Feuille: ${selectedNode.counts?.majority === "carnivore" ? "Carnivore" : "Herbivore"}`}
+                ? displayQuestion(selectedNode.selectedSplit)
+                : `Le programme répond : ${selectedNode.counts?.majority === "carnivore" ? "Carnivore" : "Herbivore"}`}
             </p>
             <div className="flex flex-col gap-[6px]">
-              <StepLabel number={2}>Les dinosaures arrivés à cet endroit:</StepLabel>
+              <StepLabel number={2}>Les dinosaures d&apos;entraînement arrivés ici :</StepLabel>
               <NodeCounts node={selectedNode} />
             </div>
             {hasQuestion && selectedNode.selectedSplit ? (
               <div className="flex flex-col gap-[6px]">
-                <StepLabel number={3}>L&apos;algorithme a essayé chaque question et calculé son impureté de Gini:</StepLabel>
+                <StepLabel number={3}>Pendant l&apos;entraînement, chaque question possible a été essayée et son impureté de Gini calculée :</StepLabel>
                 <GiniList node={selectedNode} />
                 <p className="text-[13px] leading-[1.4] text-[#52525b]">
-                  Plus le nombre est petit, mieux la question sépare les carnivores des herbivores. Il a donc
-                  choisi «&nbsp;{selectedNode.selectedSplit.feature}&nbsp;».
+                  Plus le nombre est petit, mieux la question sépare les carnivores des herbivores. C&apos;est donc
+                  «&nbsp;{selectedNode.selectedSplit.feature}&nbsp;» qui a été choisie.
                 </p>
               </div>
             ) : (
               <p className="text-[14px] leading-[1.4] text-[#52525b]">
                 {selectedNode.counts?.isPure
-                  ? "Tous les dinosaures ici ont le même régime: l'algorithme s'arrête et donne cette prédiction."
-                  : "Plus aucune question ne peut séparer ces dinosaures: l'algorithme s'arrête et prédit le régime le plus fréquent."}
+                  ? "Tous les dinosaures ici ont le même régime : l'arbre s'arrête là, et le programme répond ce régime."
+                  : "Aucune question ne sépare plus ces dinosaures : l'arbre s'arrête là, et le programme répond le régime le plus fréquent."}
               </p>
             )}
           </>
@@ -763,7 +814,7 @@ export function ModelReveal({
       </aside>
 
       {isGiniHelpOpen && (
-        <ActivityInstructionsOverlay title="Comment l'algorithme choisit ses questions" onClose={() => setIsGiniHelpOpen(false)}>
+        <ActivityInstructionsOverlay title="Comment les questions ont été choisies" onClose={() => setIsGiniHelpOpen(false)}>
           <GiniInstructionsContent />
         </ActivityInstructionsOverlay>
       )}

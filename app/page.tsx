@@ -8,17 +8,26 @@ import { SessionsPanel } from "./components/SessionsPanel";
 import { type ValidIdentificationKeys } from "./components/key";
 import { logScreen, markRun2Start, startExperiment } from "./lib/experimentCollection";
 import { type ExperimentCondition, saveExperimentCondition } from "./lib/experimentCondition";
-import Image from "next/image"
+import { StepStrip } from "./components/StepVisuals";
+import { PAGE_BACKGROUND_CLASS } from "./lib/uiStyle";
 import { Run1Activity } from "./run1/Run1Activity";
 
+// Shown on the intro screen; change it if the sessions run longer or shorter.
+const ESTIMATED_MINUTES = 15;
 
+// Plain introduction (adult version): what the activity is, its steps and its
+// length. Neutral wording: no "learn", "know" or "rule", like the paper sheets.
 const PRESENTATION_TEXT = (
   <>
-    <strong>Ta Mission :</strong> Tu es archéologue.
-    Des centaines de fossiles de dinosaures ont été découverts, mais personne ne sait encore si chacun est{" "}
-    <strong>Carnivore ou Herbivore</strong>. <br />
-    <strong>Ton rôle : </strong>
-    Apprendre à un algorithme à les classer automatiquement.
+    <p>
+      Une équipe d&apos;archéologues a étudié des fossiles de dinosaures et a noté, pour chacun, s&apos;il était{" "}
+      <strong>carnivore ou herbivore</strong>. Un programme informatique doit ensuite classer
+      automatiquement d&apos;autres dinosaures dans l&apos;un de ces deux groupes.
+    </p>
+    <p>
+      Vous allez suivre les 4 étapes qui mènent à ce programme, l&apos;une après l&apos;autre, puis voir comment
+      il s&apos;en sort sur de nouveaux dinosaures. Durée : environ {ESTIMATED_MINUTES} minutes.
+    </p>
   </>
 );
 
@@ -27,7 +36,7 @@ type StartMode = "students" | "test" | "sessions";
 type HomeStage = "identification" | "run1" | "run2";
 
 const START_MODES: { id: StartMode; label: string }[] = [
-  { id: "students", label: "Élèves" },
+  { id: "students", label: "Participants" },
   { id: "test", label: "Tester une condition" },
   { id: "sessions", label: "Sessions" },
 ];
@@ -62,13 +71,13 @@ export default function Home() {
 
   return (
     <div
-      className="flex min-h-screen items-center justify-center bg-zinc-50 bg-cover bg-center bg-no-repeat text-zinc-900"
-      style={{ backgroundImage: "url('/home_background.png')" }}
+      className={`flex min-h-screen items-center justify-center p-6 text-zinc-900 ${PAGE_BACKGROUND_CLASS}`}
     >
       <main className={`mx-auto flex w-full ${
         stage === "identification" && startMode === "sessions" ? "max-w-[1400px]" : "max-w-4xl"
       } flex-col items-center justify-center gap-8 rounded-3xl border border-zinc-200 bg-white p-10 shadow-lg`}>
-        {stage !== "run1" ? <h1 className="text-4xl font-bold">Bienvenue dans AI Tools !</h1> : null}
+        {stage === "identification" ? <h1 className="text-3xl font-bold">AI Tools</h1> : null}
+        {stage === "run2" ? <h1 className="text-3xl font-bold">Comment un programme classe des dinosaures</h1> : null}
         {stage === "identification" ? (
           <>
             <div
@@ -97,7 +106,7 @@ export default function Home() {
             {startMode === "students" ? (
               <div className="flex w-full flex-col items-center gap-4">
                 <p className="text-center text-lg text-zinc-600">
-                  Entrez la clé de chaque élève du groupe, puis cliquez sur Valider.
+                  Entrez le code de chaque participant du groupe, puis cliquez sur Valider.
                 </p>
                 <HomeIdentificationField onValidated={validateIdentification} />
               </div>
@@ -107,7 +116,7 @@ export default function Home() {
               <div className="flex w-full flex-col gap-4">
                 <p className="text-center text-sm text-zinc-500">
                   Pour les chercheurs : un clic lance la condition avec des clés de test. Ces
-                  sessions sont enregistrées à part et ne se mélangent pas aux données des élèves.
+                  sessions sont enregistrées à part et ne se mélangent pas aux données des participants.
                 </p>
                 <ConditionPicker onChoose={validateIdentification} />
               </div>
@@ -129,22 +138,15 @@ export default function Home() {
               <Run1Activity onComplete={startRun2} />
             ) : (
               <>
-            <p className="max-w-4xl text-left text-lg text-zinc-600 ">
+            <div className="flex max-w-4xl flex-col gap-3 text-left text-lg leading-relaxed text-zinc-700">
               {PRESENTATION_TEXT}
-            </p>
-            <Image
-                    alt="All tasks overview"
-                    className="mt-[4px] h-auto w-full"
-                    height={621}
-                    priority
-                    src="/Hints/FourSteps.png"
-                    width={3720}
-                  />
+            </div>
+            <StepStrip />
             <Link
               href="/data_labelling"
-              className="rounded-full bg-sky-600 px-8 py-3 text-sm font-semibold text-white transition hover:bg-sky-500 "
+              className="rounded-full bg-[#006fee] px-8 py-3 text-sm font-semibold text-white transition hover:bg-[#0059c9]"
             >
-              C&apos;est parti !
+              Commencer
             </Link>
               </>
             )}

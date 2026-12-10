@@ -13,7 +13,7 @@ export type ModelConfig = {
 };
 
 export const MODEL_CONFIG: ModelConfig = {
-  title: "Modèle",
+  title: "Programme",
   dev_descr: "Selected features, full data",
   features: [],
   data: "df_train.csv",

@@ -8,6 +8,7 @@ import { saveFeatureSelectionEnd } from "@/app/lib/experimentCollection";
 import { type DataExposure } from "@/app/lib/experimentCondition";
 import { writeSelectedFeatures } from "@/app/lib/featureSelectionState";
 import { PREPARED_FEATURES, PREPARED_FEATURES_REASON } from "@/app/lib/fixedData";
+import { PAGE_BACKGROUND_CLASS } from "@/app/lib/uiStyle";
 import { compareCellValues, loadLabelledTrainingRows, type TrainingTableRow } from "@/app/modelling/tableRows";
 
 const LABEL_COLUMN = "régime_alimentaire";
@@ -85,30 +86,28 @@ export default function PreparedData({ exposure, onShowInstructions }: PreparedD
 
   return (
     <div
-      className="relative flex min-h-dvh w-full items-center justify-center overflow-hidden bg-cover bg-center bg-no-repeat px-[50px] py-[60px] text-[#18181b]"
-      style={{ backgroundImage: "url('/background.png')" }}
+      className={`relative flex min-h-dvh w-full items-center justify-center overflow-hidden px-[50px] py-[60px] text-[#18181b] ${PAGE_BACKGROUND_CLASS}`}
     >
       {onShowInstructions && <ActivityInstructionsButton onPress={onShowInstructions} />}
-      <div aria-hidden="true" className="absolute inset-0 bg-black/35" />
-      <main className="relative flex max-h-[calc(100dvh-120px)] w-full max-w-[1280px] flex-col gap-[24px] overflow-hidden rounded-[24px] border border-[#dedee0] bg-[#f5f5f5] p-[32px] shadow-[-7px_7px_4px_0px_rgba(0,0,0,0.25)]">
+      <main className="relative flex max-h-[calc(100dvh-120px)] w-full max-w-[1280px] flex-col gap-[24px] overflow-hidden rounded-[24px] border border-[#dedee0] bg-[#f4f5f7] p-[32px] shadow-[0_2px_8px_rgba(0,0,0,0.06),0_14px_28px_rgba(0,0,0,0.08)]">
         <div className="flex flex-col gap-[8px]">
-          <p className="text-[16px] font-medium text-[#52525b]">Étape 2</p>
+          <p className="text-[16px] font-medium text-[#52525b]">Étape 2 sur 4</p>
           <h1 className="text-[40px] font-bold leading-[1.1]">Préparation des données</h1>
           <p className="max-w-[1100px] text-[18px] leading-[1.45] text-[#3f3f46]">
             {isExposed
-              ? "L'équipe d'archéologues a préparé ce tableau pour l'algorithme. Il contient le régime alimentaire qu'ils ont donné à chaque dinosaure et les 4 caractéristiques qu'ils ont choisies."
-              : "Les données ont été préparées pour l'algorithme. Il est prêt à apprendre."}
+              ? "L'équipe d'archéologues a préparé ce tableau pour le programme. Il contient le régime alimentaire qu'elle a attribué à chaque dinosaure et les 4 caractéristiques qu'elle a choisies."
+              : "Les données ont été préparées pour le programme."}
           </p>
         </div>
 
         {isExposed && (
           <section className="flex flex-col gap-[10px] rounded-[16px] bg-white px-[20px] py-[16px]" aria-label="Caractéristiques choisies">
             <div className="flex flex-wrap items-center gap-[10px]">
-              <p className="text-[15px] font-semibold">Caractéristiques choisies par l&apos;équipe:</p>
+              <p className="text-[15px] font-semibold">Caractéristiques choisies par l&apos;équipe :</p>
               {PREPARED_FEATURES.map((feature) => (
                 <span
                   key={feature}
-                  className="inline-flex min-h-[32px] items-center rounded-full bg-[#d9ecff] px-[12px] text-[14px] font-medium text-[#005bc4]"
+                  className="inline-flex min-h-[26px] items-center rounded-[6px] bg-[#f4f4f5] px-[10px] text-[14px] font-medium text-[#3f3f46] ring-1 ring-inset ring-[#e4e4e7]"
                 >
                   {feature}
                 </span>

@@ -18,8 +18,8 @@ export function Button({
   ...props
 }: ButtonProps) {
   const variantStyles = {
-    herbivore: "bg-[#17c964] text-[#fcfcfc]",
-    carnivore: "bg-[#ff383c] text-[#fcfcfc]",
+    herbivore: "bg-[#b5650d] text-[#fcfcfc]",
+    carnivore: "bg-[#6d3fc0] text-[#fcfcfc]",
     default: "bg-[#27272a] text-[#fcfcfc]",
   };
 

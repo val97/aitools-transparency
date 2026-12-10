@@ -39,7 +39,7 @@ type ShownCard = Run1Card & { row: TrainingTableRow };
 type Run1Program = { features: string[]; cards: ShownCard[] };
 
 const PRIMARY_BUTTON_CLASS_NAME =
-  "rounded-full bg-sky-600 px-8 py-3 text-sm font-semibold text-white transition hover:bg-sky-500 disabled:cursor-not-allowed disabled:bg-zinc-300";
+  "rounded-full bg-[#006fee] px-8 py-3 text-sm font-semibold text-white transition hover:bg-[#0059c9] disabled:cursor-not-allowed disabled:bg-zinc-300";
 
 async function runProgram(): Promise<Run1Program> {
   const features = PREPARED_FEATURES;
@@ -94,7 +94,7 @@ function ProgramStamp({ diet }: { diet: string }) {
       <motion.span
         animate={{ opacity: 1, rotate: -14, scale: 1 }}
         className={`rounded-xl border-[5px] bg-white/85 px-4 py-1 text-[28px] font-black uppercase tracking-wider shadow-lg ${
-          isCarnivore ? "border-[#ff383c] text-[#ff383c]" : "border-[#17c964] text-[#17c964]"
+          isCarnivore ? "border-[#6d3fc0] text-[#6d3fc0]" : "border-[#b5650d] text-[#b5650d]"
         }`}
         initial={{ opacity: 0, rotate: -30, scale: 2.2 }}
         transition={{ delay: 0.45, type: "spring", stiffness: 260, damping: 16 }}
@@ -153,7 +153,7 @@ function CardWalkthrough({ cards, onComplete }: { cards: ShownCard[]; onComplete
         <div aria-label={`Dinosaure ${index + 1} sur ${cards.length}`} className="flex gap-2">
           {cards.map((shownCard, dotIndex) => (
             <span
-              className={`size-[10px] rounded-full transition ${dotIndex <= index ? "bg-sky-600" : "bg-zinc-200"}`}
+              className={`size-[10px] rounded-full transition ${dotIndex <= index ? "bg-[#006fee]" : "bg-zinc-200"}`}
               key={shownCard.nom}
             />
           ))}

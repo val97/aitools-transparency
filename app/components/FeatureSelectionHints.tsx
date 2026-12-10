@@ -55,7 +55,7 @@ export function PeriodHeaderHint({ onDismiss }: FeatureSelectionHintProps) {
         className="pointer-events-none absolute inset-0"
       />
       <TooltipBody
-        label="Clique sur le nom d'une colonne pour l'ordonner. Tu peux aussi déplacer les colonnes."
+        label="Cliquez sur le nom d'une colonne pour la trier. Vous pouvez aussi déplacer les colonnes."
         onDismiss={onDismiss}
       />
     </Tooltip.Root>
@@ -71,7 +71,7 @@ export function ResetSortHint({ onDismiss }: FeatureSelectionHintProps) {
         className="pointer-events-none absolute inset-0"
       />
       <TooltipBody
-        label="Ici, tu peux réinitialiser le tableau."
+        label="Ici, vous pouvez réinitialiser le tableau."
         onDismiss={onDismiss}
         widthClassName="w-[250px] max-w-[250px]"
       />

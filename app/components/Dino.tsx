@@ -82,7 +82,8 @@ const labelStyles = {
 
 function DinoLabel({ diet, size }: { diet: "herbivore" | "carnivore"; size: "Main" | "sm" }) {
   const label = diet === "herbivore" ? "H" : "C";
-  const colorClass = diet === "herbivore" ? "border-[#17c964] text-[#17c964]" : "border-[#ff383c] text-[#ff383c]";
+  // Diet colours, kept apart from right/wrong green and red (app/lib/uiStyle.ts).
+  const colorClass = diet === "herbivore" ? "border-[#b5650d] text-[#b5650d]" : "border-[#6d3fc0] text-[#6d3fc0]";
   const styles = labelStyles[size];
 
   return (

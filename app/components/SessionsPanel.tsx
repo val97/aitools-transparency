@@ -50,7 +50,7 @@ const SCREEN_LABELS: Record<string, string> = {
   model_gini: "Gini",
   evaluation: "Éval.",
   eval_cards: "Cartes",
-  eval_accuracy: "Précision",
+  eval_accuracy: "Score",
 };
 
 function formatMinutes(value: number | null | undefined) {
@@ -183,7 +183,7 @@ export function SessionsPanel() {
                   </th>
                 ))}
                 <th className="px-2 py-2 text-right font-medium">Total</th>
-                <th className="px-2 py-2 text-right font-medium" title="Clics sur « Euh je dois faire quoi déjà ? »">
+                <th className="px-2 py-2 text-right font-medium" title="Clics sur « Revoir les consignes »">
                   Aide
                 </th>
                 <th className="px-2 py-2 text-right font-medium" title="Clics sur « Vérifier mes réponses »">

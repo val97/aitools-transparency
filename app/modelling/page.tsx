@@ -46,6 +46,8 @@ import { buildGreedyGiniTree, buildWhiteBoxPredictionRows } from "./whiteBoxTree
 import { TrainingTableOverlay } from "./TrainingTableOverlay";
 import { markModelAsTrained, useModelTrainingResult, type ModelTrainingResult } from "./trainingState";
 import { compareCellValues, computeTrainingAccuracy, type PredictionTableRow, type TableCellValue } from "./tableRows";
+import { DietTag } from "@/app/components/DietTag";
+import { PAGE_BACKGROUND_CLASS } from "@/app/lib/uiStyle";
 
 type ModelCardProps = {
   isTrained: boolean;
@@ -78,28 +80,29 @@ type ModellingTutorialStep =
   | null;
 
 const TRAINING_CARD_HINT =
-  "Le modèle regarde les données que tu as préparées. Il regardera le vrai régime alimentaire UNIQUEMENT comme correction, pour savoir s'il a bien classifié les dinosaures.";
+  "Le programme reçoit les données que vous avez préparées. Le vrai régime alimentaire sert UNIQUEMENT de correction, pour savoir si les dinosaures sont bien classés.";
 // C4/C5: nobody prepared the data themselves.
+// Neutral wording (adult version): no "learn", "know" or "rule", like the paper sheets.
 const PREPARED_DATA_TRAINING_CARD_HINT =
-  "Le modèle reçoit les données préparées par les archéologues: pour chaque dinosaure, ses caractéristiques et son régime alimentaire. En regardant ces exemples, il apprend à reconnaître les carnivores et les herbivores.";
+  "Le programme reçoit les données préparées par les archéologues : pour chaque dinosaure, ses caractéristiques et son régime alimentaire.";
 const FEATURE_GUESS_PROMPT =
-  "Tu ne peux pas voir à l'intérieur du modèle. Regarde ses prédictions dans le tableau: selon toi, quelles caractéristiques utilise-t-il pour décider ?";
+  "Vous ne pouvez pas voir l'intérieur du programme. Regardez ses réponses dans le tableau : selon vous, quelles caractéristiques utilise-t-il pour décider ?";
 
 const BLACK_BOX_REFLECTION_PROMPT =
-  "Le modèle agit selon ses propres règles et tu ne peux pas voir exactement comment il différencie herbivores et carnivores, mais essayons de deviner ce qu'il a fait ! Inspecte ses prédictions: quelles pourraient être les caractéristiques qu'il a vraiment utilisées selon toi ? Explique ton raisonnement. Si tu trouves ça trop difficile, explique aussi pourquoi.";
+  "Vous ne pouvez pas voir exactement comment le programme différencie herbivores et carnivores, mais essayez de le deviner. Regardez ses réponses : selon vous, quelles caractéristiques a-t-il utilisées ? Expliquez votre raisonnement. Si c'est trop difficile, expliquez aussi pourquoi.";
 
-// C5 tells the model phase as a story: guess what the model uses, see the
-// real tree, then see why the algorithm picked its questions.
+// C5 and C6 tell the model phase as a story: guess what the program uses,
+// see the real tree, then see why its questions were picked.
 const MODEL_REVEAL_PAGES: Record<ModelRevealStage, { step: string; title: string; text: string }> = {
   rules: {
-    step: "Étape 2/3",
-    title: "Comment le modèle prédit vraiment",
-    text: "Voici l'intérieur du modèle: un arbre de questions. Chaque dinosaure y répond de haut en bas jusqu'à la prédiction.",
+    step: "Partie 2 sur 3",
+    title: "Comment le programme décide",
+    text: "Voici l'intérieur du programme : un arbre de questions. Pour un dinosaure, le programme pose la question du haut, suit la réponse (oui ou non) jusqu'à la question suivante, et ainsi de suite jusqu'à sa réponse, en bas.",
   },
   gini: {
-    step: "Étape 3/3",
+    step: "Partie 3 sur 3",
     title: "Pourquoi ces questions ?",
-    text: "L'algorithme a construit l'arbre une question à la fois. À chaque fois, il a essayé toutes les caractéristiques et a gardé celle qui sépare le mieux les carnivores des herbivores. Suis les étapes à droite pour voir ses calculs.",
+    text: "Pendant l'entraînement, l'arbre a été construit une question à la fois. À chaque fois, toutes les caractéristiques ont été essayées et celle qui sépare le mieux les carnivores des herbivores a été gardée. Suivez les étapes à droite pour voir les calculs.",
   },
 };
 
@@ -151,7 +154,7 @@ function ModellingTutorialTarget({
 }
 
 function Surface({ children, className = "", variant = "secondary" }: SurfaceProps) {
-  const surfaceColor = variant === "tertiary" ? "bg-[#eaeaea]" : "bg-[#efefef]/80";
+  const surfaceColor = variant === "tertiary" ? "bg-[#eaeaea]" : "bg-[#f4f5f7]";
 
   return (
     <HeroSurface
@@ -185,17 +188,17 @@ function TrainingDataCard({
   const card = (
     <section className="relative flex w-full flex-col gap-[10px] rounded-[24px] bg-white px-[24px] py-[20px] shadow-[0_2px_4px_rgba(0,0,0,0.06),0_-6px_6px_rgba(0,0,0,0.03),0_14px_14px_rgba(0,0,0,0.08)] backdrop-blur-[20px]">
       <p className="text-[16px] font-semibold leading-[1.5] text-black">
-        Données d’entraînement:
+        Données d’entraînement :
       </p>
 
       {visibleFeatures.length > 0 && (
         <div className="flex flex-col gap-[10px]">
-          <p className="text-[16px] leading-[1.5] text-black">Caractéristiques:</p>
+          <p className="text-[16px] leading-[1.5] text-black">Caractéristiques :</p>
           <div className="flex flex-wrap gap-[10px]">
             {visibleFeatures.map((feature) => (
               <span
                 key={feature}
-                className="inline-flex min-h-[32px] items-center justify-center rounded-full bg-[#ebebec] px-[8px] text-[13px] font-medium leading-[1.43] text-[#18181b]"
+                className="inline-flex min-h-[26px] items-center justify-center rounded-[6px] bg-[#f4f4f5] px-[8px] text-[13px] font-medium leading-[1.43] text-[#3f3f46] ring-1 ring-inset ring-[#e4e4e7]"
               >
                 {feature}
               </span>
@@ -206,7 +209,7 @@ function TrainingDataCard({
 
       <div className="flex items-start justify-between gap-[18px]">
         <div className="flex flex-col gap-[11px]">
-          <p className="text-[16px] leading-[1.5] text-black">Données:</p>
+          <p className="text-[16px] leading-[1.5] text-black">Données :</p>
           {onInspectTable && (
             <Button
               className="min-h-[32px] rounded-full border border-[#dedee0] bg-white px-[10px] text-[14px] font-medium leading-[20px] text-[#18181b]"
@@ -218,12 +221,8 @@ function TrainingDataCard({
         </div>
 
         <div className="flex w-[150px] flex-col gap-[8px]">
-          <span className="flex min-h-[32px] items-center justify-center rounded-full bg-[#ff383c] px-[10px] text-[14px] font-medium leading-[20px] text-white">
-            Carnivores: {modelInput.init_carnivores}
-          </span>
-          <span className="flex min-h-[32px] items-center justify-center rounded-full bg-[#17c964] px-[10px] text-[14px] font-medium leading-[20px] text-white">
-            Herbivores: {modelInput.init_herbivores}
-          </span>
+          <DietTag diet="carnivore" block>Carnivores : {modelInput.init_carnivores}</DietTag>
+          <DietTag diet="herbivore" block>Herbivores : {modelInput.init_herbivores}</DietTag>
         </div>
       </div>
     </section>
@@ -324,23 +323,20 @@ function ModelSummary({
     <div className="flex w-[220px] items-center">
       <Surface variant="tertiary" className="flex min-h-[111px] w-[220px] items-center justify-center px-[22px] py-[16px]">
         <div className="flex w-[177px] flex-col items-center justify-center gap-[8px]">
-          <p className="text-[16px] font-semibold leading-[1.5] text-black">
-            Prédictions:
+          <p className="text-center text-[16px] font-semibold leading-[1.4] text-black">
+            Réponses du programme :
           </p>
-          <span className="flex h-[36px] min-h-[36px] w-full items-center justify-center rounded-[24px] bg-[#ff383c] px-[14px] py-[8px] text-[14px] font-medium leading-[20px] text-white">
-            Carnivores: {result.pred_carnivores}
-          </span>
-          <span className="flex h-[36px] min-h-[36px] w-full items-center justify-center rounded-[24px] bg-[#17c964] px-[14px] py-[8px] text-[14px] font-medium leading-[20px] text-white">
-            Herbivores: {result.pred_herbivores}
-          </span>
+          <DietTag diet="carnivore" block>Carnivores : {result.pred_carnivores}</DietTag>
+          <DietTag diet="herbivore" block>Herbivores : {result.pred_herbivores}</DietTag>
           {trainingAccuracy && (
-            <span className="flex min-h-[36px] w-full items-center justify-center rounded-[24px] bg-[#18181b] px-[14px] py-[8px] text-center text-[14px] font-medium leading-[20px] text-white">
-              Précision: {trainingAccuracy}
+            <span className="flex w-full flex-col items-center rounded-[6px] border border-[#d4d4d8] bg-white px-[10px] py-[4px] text-center text-[13px] leading-[1.3] text-[#18181b]">
+              <span className="text-[#52525b]">Taux de bonnes réponses du programme</span>
+              <strong className="text-[15px]">{trainingAccuracy}</strong>
             </span>
           )}
           {tutorialStep === "prediction-details" && inspectButton ? (
             <ModellingTutorialTarget
-              label="Tu peux voir plus en détails ses prédictions ici."
+              label="Vous pouvez voir ici le détail des réponses du programme."
               onDismiss={onTutorialDismiss}
               placement="bottom"
             >
@@ -357,7 +353,7 @@ function ModelSummary({
   if (tutorialStep === "prediction-card") {
     return (
       <ModellingTutorialTarget
-        label="L'algorithme te fait un rapport de son entrainement: il te dit combien de carnivores et d'herbivores il a identifiés et à quel point il était précis dans ses prédictions."
+        label="Voici les réponses du programme pour les 10 dinosaures d'entraînement : combien il en classe carnivores, combien herbivores, et son taux de bonnes réponses."
         onDismiss={onTutorialDismiss}
         placement="bottom"
       >
@@ -382,15 +378,7 @@ function formatCellValue(value: TableCellValue) {
 }
 
 function DietBadge({ diet }: { diet: string }) {
-  return (
-    <span
-      className={`inline-flex min-h-[32px] items-center justify-center rounded-full px-[14px] text-[14px] font-medium text-white ${
-        diet === "carnivore" ? "bg-[#ff383c]" : "bg-[#17c964]"
-      }`}
-    >
-      {diet === "carnivore" ? "Carnivore" : "Herbivore"}
-    </span>
-  );
+  return <DietTag diet={diet} size="sm" />;
 }
 
 function formatFeatureGuess(guess: FeatureGuess) {
@@ -428,7 +416,7 @@ function FeatureGuessForm({
 
   return (
     <div className="flex flex-col gap-[10px] rounded-[20px] bg-white px-[18px] py-[14px] text-[14px] text-[#18181b]">
-      <p className="font-semibold">1. Coche les caractéristiques qu&apos;il utilise selon toi:</p>
+      <p className="font-semibold">1. Cochez les caractéristiques qu&apos;il utilise selon vous :</p>
       <div className="grid grid-cols-2 gap-[6px]">
         {features.map((feature) => (
           <label key={feature} className="flex min-h-[32px] cursor-pointer items-center gap-[8px] rounded-[10px] bg-[#f5f5f5] px-[10px]">
@@ -444,14 +432,14 @@ function FeatureGuessForm({
         ))}
       </div>
       <label className="flex items-center gap-[10px]">
-        <span className="font-semibold">2. La plus importante:</span>
+        <span className="font-semibold">2. La plus importante :</span>
         <select
           className="min-h-[32px] flex-1 rounded-[10px] border border-[#c9c9cf] bg-white px-[8px]"
           value={guess.mostImportant}
           disabled={isLocked || guess.features.length === 0}
           onChange={(event) => onChange({ ...guess, mostImportant: event.target.value })}
         >
-          <option value="">Choisis…</option>
+          <option value="">Choisir…</option>
           {guess.features.map((feature) => (
             <option key={feature} value={feature}>{feature}</option>
           ))}
@@ -564,10 +552,10 @@ function TrainingOutputsTable({
   return (
     <section
       className="flex min-w-0 flex-1 flex-col gap-[8px] rounded-[24px] bg-white px-[20px] py-[16px] shadow-[0_2px_8px_rgba(0,0,0,0.06),0_-6px_12px_rgba(0,0,0,0.03),0_14px_28px_rgba(0,0,0,0.08)]"
-      aria-label="Ce que le modèle a prédit"
+      aria-label="Réponses du programme"
     >
       <h2 className="text-[16px] font-semibold leading-[1.4] text-black">
-        Voici ce que le modèle a prédit pour chaque dinosaure:
+        Voici ce que le programme répond pour chaque dinosaure d&apos;entraînement :
       </h2>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-left text-[13px] text-[#18181b] [&_td_span]:min-h-[26px]">
@@ -579,7 +567,7 @@ function TrainingOutputsTable({
               ))}
               <SortableHeader
                 column={PREDICTION_COLUMN}
-                label="prédiction du modèle"
+                label="réponse du programme"
                 sortConfig={sortConfig}
                 onSort={updateSort}
               />
@@ -720,12 +708,7 @@ function ModellingPageContent() {
           <ActivityInstructionsOverlay
             title="Consignes"
             onClose={closeInstructions}
-            stepImage={{
-              alt: "Étape d'entraînement du modèle",
-              height: 540,
-              src: "/Hints/StepsTrain.png",
-              width: 6700,
-            }}
+            step={3}
           >
             <ModellingInstructionsContent condition="WB" />
           </ActivityInstructionsOverlay>
@@ -840,12 +823,7 @@ function ModellingPageContent() {
     <ActivityInstructionsOverlay
       title="Consignes"
       onClose={closeInstructions}
-      stepImage={{
-        alt: "Étape d'entraînement du modèle",
-        height: 540,
-        src: "/Hints/StepsTrain.png",
-        width: 6700,
-      }}
+      step={3}
     >
       <ModellingInstructionsContent condition={condition} />
     </ActivityInstructionsOverlay>
@@ -854,15 +832,13 @@ function ModellingPageContent() {
   if (showOutputs && isOutputsPageOpen && modelPage === "guess" && trainingResult?.predictionRows) {
     return (
       <div
-        className="relative flex h-dvh w-full items-center justify-center overflow-hidden bg-cover bg-center bg-no-repeat p-[40px] text-[#18181b]"
-        style={{ backgroundImage: "url('/background.png')" }}
+        className={`relative flex h-dvh w-full items-center justify-center overflow-hidden p-[40px] text-[#18181b] ${PAGE_BACKGROUND_CLASS}`}
       >
         <ActivityInstructionsButton onPress={openInstructions} />
-        <div aria-hidden="true" className="absolute inset-0 bg-black/35" />
         <Surface className="relative flex h-full w-full max-w-[1351px] flex-col gap-[16px] p-[32px]">
           <div className="w-full text-black">
-            {revealsModel && <p className="text-[14px] font-medium text-[#52525b]">Étape 1/3</p>}
-            <h1 className="text-[24px] font-bold leading-[1.34]">Devine comment le modèle décide</h1>
+            {revealsModel && <p className="text-[14px] font-medium text-[#52525b]">Partie 1 sur 3</p>}
+            <h1 className="text-[24px] font-bold leading-[1.34]">Comment le programme décide-t-il ? Votre estimation</h1>
             <p className="mt-[6px] w-full text-[16px] leading-[1.5]">{FEATURE_GUESS_PROMPT}</p>
           </div>
           <div className="flex min-h-0 w-full flex-1 items-stretch gap-[20px]">
@@ -889,7 +865,7 @@ function ModellingPageContent() {
                 isDisabled={!canRevealModel}
                 onPress={openModel}
               >
-                {hasOpenedModel ? "Revoir le modèle" : "Ouvrir le modèle"}
+                {hasOpenedModel ? "Revoir l'intérieur du programme" : "Voir l'intérieur du programme"}
               </Button>
             ) : (
               <Button
@@ -912,11 +888,9 @@ function ModellingPageContent() {
 
     return (
       <div
-        className="relative flex h-dvh w-full items-center justify-center overflow-hidden bg-cover bg-center bg-no-repeat p-[40px] text-[#18181b]"
-        style={{ backgroundImage: "url('/background.png')" }}
+        className={`relative flex h-dvh w-full items-center justify-center overflow-hidden p-[40px] text-[#18181b] ${PAGE_BACKGROUND_CLASS}`}
       >
         <ActivityInstructionsButton onPress={openInstructions} />
-        <div aria-hidden="true" className="absolute inset-0 bg-black/35" />
         <Surface className="relative flex h-full w-full max-w-[1351px] flex-col gap-[16px] p-[32px]">
           <div className="w-full text-black">
             <p className="text-[14px] font-medium text-[#52525b]">{pageText.step}</p>
@@ -950,7 +924,7 @@ function ModellingPageContent() {
               <div className="flex items-center gap-[12px]">
                 {!hasOpenedOtherQuestion && (
                   <p className="text-[14px] font-medium text-[#52525b]">
-                    Clique sur une autre question de l&apos;arbre pour continuer.
+                    Cliquez sur une autre question de l&apos;arbre pour continuer.
                   </p>
                 )}
                 <Button
@@ -971,26 +945,24 @@ function ModellingPageContent() {
 
   return (
     <div
-      className="relative flex min-h-dvh w-full items-center justify-center overflow-hidden bg-cover bg-center bg-no-repeat p-[40px] text-[#18181b]"
-      style={{ backgroundImage: "url('/background.png')" }}
+      className={`relative flex min-h-dvh w-full items-center justify-center overflow-hidden p-[40px] text-[#18181b] ${PAGE_BACKGROUND_CLASS}`}
     >
       <ActivityInstructionsButton onPress={openInstructions} />
-      <div aria-hidden="true" className="absolute inset-0 bg-black/35" />
       <Surface
         className="relative flex min-h-[calc(100dvh-80px)] w-full max-w-[1351px] flex-col justify-center gap-[21px] p-[40px]"
       >
         <main className="relative flex w-full flex-col justify-center gap-[21px]">
           <div className="w-full text-black">
             <h1 className="text-[24px] font-bold leading-[1.34]">
-              Entraîne ce modèle:
+              Entraînement du programme
             </h1>
             <p className="mt-[9px] w-full text-[16px] leading-[1.5]">
-              L&apos;algorithme regarde les données, et apprend à déterminer si un dinosaure est
-              carnivore ou herbivore. Comment fait-il cela ? Clique sur &quot;Entraîner&quot; !
+              Le programme reçoit les données d&apos;entraînement. Cliquez sur «&nbsp;Entraîner&nbsp;» pour
+              lancer l&apos;entraînement, puis sur «&nbsp;Suite&nbsp;».
             </p>
           </div>
 
-          <section className={`flex w-full items-center justify-center overflow-x-auto py-[18px]`} aria-label="Modèle à entraîner">
+          <section className={`flex w-full items-center justify-center overflow-x-auto py-[18px]`} aria-label="Programme à entraîner">
             <div className="flex min-w-max items-center justify-center">
               <div className="w-[545px] shrink-0">
                 <TrainingDataCard
@@ -1009,7 +981,7 @@ function ModellingPageContent() {
               <div className="shrink-0">
                 {tutorialStep === "model-card" ? (
                   <ModellingTutorialTarget
-                    label="Il doit ensuite apprendre à différencer les dinosaures. Pour cela lance l'entraînement du modèle !"
+                    label="Cliquez sur « Entraîner » pour lancer l'entraînement du programme."
                     onDismiss={advanceTutorial}
                     placement="bottom"
                   >
@@ -1068,7 +1040,7 @@ function ModellingPageContent() {
                 <TextArea
                   className="h-full w-full flex-1 [&>div]:h-full [&>div]:w-full [&_textarea]:min-h-[128px] [&_textarea]:resize-none [&_textarea]:text-[14px]"
                   onChange={(event) => setBlackBoxReflection(event.target.value)}
-                  placeholder="Ta réponse ici..."
+                  placeholder="Votre réponse…"
                   value={blackBoxReflection}
                 />
               </label>

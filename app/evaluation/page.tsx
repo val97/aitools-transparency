@@ -38,6 +38,8 @@ import {
 } from "@/app/modelling/modelInputs";
 import { readModelTrainingResult } from "@/app/modelling/trainingState";
 import { buildWhiteBoxPredictionRows } from "@/app/modelling/whiteBoxTree";
+import { DietTag } from "@/app/components/DietTag";
+import { PAGE_BACKGROUND_CLASS } from "@/app/lib/uiStyle";
 import { TestCardWalkthrough, TestResultsTable } from "./TestCardWalkthrough";
 
 type AccuracyField = "correct" | "wrong" | "total" | "accuracy";
@@ -59,13 +61,12 @@ type EvaluationTutorialStep =
   | "accuracy-formula"
   | null;
 
-const BACKGROUND_IMAGE = "/background.png";
 const LABEL_COLUMN = "régime_alimentaire";
 const PREDICTION_COLUMN = "régime_alimentaire_prédit";
 
-const MODEL_TITLE = "Modèle";
-// ✅ or ❌ next to each prediction, so students only count the marks.
-const CORRECTNESS_COLUMN = "correct ?";
+const MODEL_TITLE = "Programme";
+// "✓ Juste" or "✗ Faux" next to each answer, so participants only count the marks.
+const CORRECTNESS_COLUMN = "le programme a-t-il juste ?";
 
 function modelTableColumns(features: string[]) {
   return ["nom", LABEL_COLUMN, PREDICTION_COLUMN, CORRECTNESS_COLUMN, ...features];
@@ -137,7 +138,7 @@ async function fetchBlackBoxPredictionRows(modelInput: ModelInput) {
   });
 
   if (!response.ok) {
-    throw new Error("Impossible de calculer les prédictions du modèle.");
+    throw new Error("Impossible d'obtenir les réponses du programme.");
   }
 
   const payload = (await response.json()) as { rows?: TestTableRow[] };
@@ -153,7 +154,7 @@ function Surface({
   className?: string;
   variant?: "secondary" | "tertiary";
 }) {
-  const surfaceColor = variant === "tertiary" ? "bg-[#eaeaea]" : "bg-[#efefef]/80";
+  const surfaceColor = variant === "tertiary" ? "bg-[#eaeaea]" : "bg-[#f4f5f7]";
 
   return (
     <HeroSurface
@@ -224,16 +225,16 @@ function TestDataCard({
   const card = (
     <section className="relative flex w-full flex-col gap-[10px] rounded-[24px] bg-white px-[24px] py-[20px] shadow-[0_2px_4px_rgba(0,0,0,0.06),0_-6px_6px_rgba(0,0,0,0.03),0_14px_14px_rgba(0,0,0,0.08)] backdrop-blur-[20px]">
       <p className="text-[16px] font-semibold leading-[1.5] text-black">
-        Données de test:
+        Données de test :
       </p>
       {displayFeatures.length > 0 && (
         <div className="flex flex-col gap-[10px]">
-          <p className="text-[16px] leading-[1.5] text-black">Caractéristiques:</p>
+          <p className="text-[16px] leading-[1.5] text-black">Caractéristiques :</p>
           <div className="flex flex-wrap gap-[10px]">
             {displayFeatures.map((feature) => (
               <span
                 key={feature}
-                className="inline-flex min-h-[32px] items-center justify-center rounded-full bg-[#ebebec] px-[8px] text-[13px] font-medium leading-[1.43] text-[#18181b]"
+                className="inline-flex min-h-[26px] items-center justify-center rounded-[6px] bg-[#f4f4f5] px-[8px] text-[13px] font-medium leading-[1.43] text-[#3f3f46] ring-1 ring-inset ring-[#e4e4e7]"
               >
                 {feature}
               </span>
@@ -250,7 +251,7 @@ function TestDataCard({
   if (tutorialStep === "test-data") {
     return (
       <EvaluationTutorialTarget
-        label="Donne de NOUVELLES données à l’algorithme pour voir comment il performe sur des données qu’il n’a jamais vues"
+        label="Donnez de nouvelles données au programme : des dinosaures qui ne faisaient pas partie de l’entraînement."
         onDismiss={onTutorialDismiss}
         placement="bottom"
       >
@@ -296,14 +297,14 @@ function EvaluationModelCard({
         onPress={onPredict}
       >
         {isPredicting
-          ? "Prédiction..."
+          ? "Réponses en cours..."
           : hasPredicted
-            ? "Prédiction terminée"
-            : "Prédire le régime des nouveaux dinosaures"}
+            ? "Réponses données"
+            : "Faire répondre le programme"}
       </Button>
       {isPredicting && (
         <p className="mt-[10px] text-center text-[14px] font-medium leading-[1.43] text-[#71717a]">
-          Prédiction en cours...
+          Réponses en cours...
         </p>
       )}
     </article>
@@ -312,7 +313,7 @@ function EvaluationModelCard({
   if (tutorialStep === "model-card") {
     return (
       <EvaluationTutorialTarget
-        label="Lance la prédiction: le modèle applique ce qu’il a appris sur les nouveaux dinosaures"
+        label="Cliquez pour que le programme réponde pour chaque nouveau dinosaure."
         onDismiss={onTutorialDismiss}
         placement="bottom"
       >
@@ -356,14 +357,10 @@ function PredictionSummary({
       <Surface variant="tertiary" className="flex min-h-[111px] w-[220px] items-center justify-center px-[22px] py-[16px]">
         <div className="flex w-[177px] flex-col items-center justify-center gap-[8px]">
           <p className="text-[16px] font-semibold leading-[1.5] text-black">
-            Prédictions:
+            Réponses du programme :
           </p>
-          <span className="flex h-[36px] min-h-[36px] w-full items-center justify-center rounded-[24px] bg-[#ff383c] px-[14px] py-[8px] text-[14px] font-medium leading-[20px] text-white">
-            Carnivores: {predCarnivores}
-          </span>
-          <span className="flex h-[36px] min-h-[36px] w-full items-center justify-center rounded-[24px] bg-[#17c964] px-[14px] py-[8px] text-[14px] font-medium leading-[20px] text-white">
-            Herbivores: {predHerbivores}
-          </span>
+          <DietTag diet="carnivore" block>Carnivores : {predCarnivores}</DietTag>
+          <DietTag diet="herbivore" block>Herbivores : {predHerbivores}</DietTag>
           <Button
             className="min-h-[32px] rounded-full border border-[#dedee0] bg-white px-[10px] text-[14px] font-medium leading-[20px] text-[#18181b]"
             onPress={onInspectTable}
@@ -378,7 +375,7 @@ function PredictionSummary({
   if (tutorialStep === "prediction-card") {
     return (
       <EvaluationTutorialTarget
-        label="Inspecte le rapport du modèle: a-t-il bien prédit leur régimes ?"
+        label="Regardez le détail : le programme a-t-il donné le bon régime ?"
         onDismiss={onTutorialDismiss}
         placement="bottom"
       >
@@ -411,7 +408,7 @@ function CountInput({
       <Input
         aria-label={ariaLabel}
         className={`h-[40px] rounded-[12px] border bg-white px-[10px] text-[15px] outline-none transition focus:border-[#006fee] ${
-          isInvalid ? "border-[#ff383c] bg-[#fff1f1] ring-2 ring-inset ring-[#ff383c]" : "border-[#c9c9cf]"
+          isInvalid ? "border-[#b42318] bg-[#fff1f1] ring-2 ring-inset ring-[#b42318]" : "border-[#c9c9cf]"
         }`}
         onChange={(event) => onChange(event.target.value)}
         placeholder="Nombre..."
@@ -444,63 +441,66 @@ function AccuracyScaffold({
   const countInputs = (
     <>
       <CountInput
-        ariaLabel="Nombre de prédictions correctes"
+        ariaLabel="Nombre de réponses justes du programme"
         isInvalid={invalidFields.has(answerKey("accuracy", "correct"))}
-        label="Compte le nombre de prédictions correctes ✅"
+        label="Réponses justes du programme (✓)"
         onChange={(value) => onChange("correct", value)}
         value={correct}
       />
       <CountInput
-        ariaLabel="Nombre de mauvaises prédictions"
+        ariaLabel="Nombre de réponses fausses du programme"
         isInvalid={invalidFields.has(answerKey("accuracy", "wrong"))}
-        label="Compte le nombre de mauvaises prédictions ❌"
+        label="Réponses fausses du programme (✗)"
         onChange={(value) => onChange("wrong", value)}
         value={wrong}
       />
       <CountInput
-        ariaLabel="Nombre total de dinosaures 🦕🦖"
+        ariaLabel="Nombre total de dinosaures"
         isInvalid={invalidFields.has(answerKey("accuracy", "total"))}
-        label="Compte le nombre total de dinosaures"
+        label="Nombre total de dinosaures"
         onChange={(value) => onChange("total", value)}
         value={total}
       />
     </>
   );
   const formula = (
-    <div className="flex min-h-[116px] min-w-0 items-center justify-center rounded-[16px] bg-white px-[18px] py-[14px] shadow-[0_2px_4px_rgba(0,0,0,0.06),0_-4px_6px_rgba(0,0,0,0.02),0_10px_14px_rgba(0,0,0,0.06)]">
-      <div className="flex flex-wrap items-center justify-center gap-[10px] text-[20px] font-semibold leading-[1.3] text-[#18181b]">
-        <span className="font-serif">Précision =</span>
-        <span className="inline-flex flex-col items-center font-serif text-[16px] leading-[1.15]">
-          <span>prédictions correctes</span>
+    <div className="flex min-h-[116px] min-w-0 flex-col items-center justify-center gap-[8px] rounded-[16px] bg-white px-[18px] py-[14px] shadow-[0_2px_4px_rgba(0,0,0,0.06),0_-4px_6px_rgba(0,0,0,0.02),0_10px_14px_rgba(0,0,0,0.06)]">
+      <p className="text-[15px] font-semibold text-[#18181b]">Taux de bonnes réponses du programme</p>
+      <div className="flex flex-wrap items-center justify-center gap-[10px] text-[17px] font-semibold leading-[1.3] text-[#18181b]">
+        <span className="inline-flex flex-col items-center text-[15px] leading-[1.15]">
+          <span>réponses justes</span>
           <span className="mt-[3px] w-full border-t border-[#18181b] pt-[3px] text-center">
-            total dinosaures
+            nombre de dinosaures
           </span>
         </span>
-        <span className="font-serif">× 100 =</span>
+        <span>× 100 =</span>
         <Input
-          aria-label="Précision calculée en pourcentage"
+          aria-label="Taux de bonnes réponses du programme, en pourcentage"
           className={`h-[40px] w-[112px] rounded-[12px] border bg-white px-[10px] text-[15px] outline-none transition focus:border-[#006fee] ${
             invalidFields.has(answerKey("accuracy", "accuracy"))
-              ? "border-[#ff383c] bg-[#fff1f1] ring-2 ring-inset ring-[#ff383c]"
+              ? "border-[#b42318] bg-[#fff1f1] ring-2 ring-inset ring-[#b42318]"
               : "border-[#c9c9cf]"
           }`}
           onChange={(event) => onChange("accuracy", event.target.value)}
-          placeholder="Précision"
+          placeholder="Taux"
           type="number"
           value={accuracy}
         />
-        <span className="font-serif">%</span>
+        <span>%</span>
       </div>
+      <p className="text-[13px] text-[#52525b]">
+        Exemple : 8 réponses justes sur 20 dinosaures donnent 8 ÷ 20 × 100 = 40 %.
+      </p>
     </div>
   );
 
   return (
-    <section className="flex flex-col gap-[18px]" aria-label="Calcul de la précision">
+    <section className="flex flex-col gap-[18px]" aria-label="Calcul du score du programme">
       <div className="grid w-full grid-cols-1 items-stretch gap-[14px] md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]">
         {tutorialStep === "scaffold-counts" ? (
           <EvaluationTutorialTarget
             className="grid grid-cols-1 gap-[14px] md:col-span-3 md:grid-cols-3"
-            label="Compte les détails des prédictions et reporte les ici. "
+            label="Comptez les réponses justes et fausses du programme dans le tableau, et notez-les ici."
             onDismiss={onTutorialDismiss}
             placement="top"
           >
@@ -512,7 +512,7 @@ function AccuracyScaffold({
         {tutorialStep === "accuracy-formula" ? (
           <EvaluationTutorialTarget
             className="min-w-0"
-            label="En utilisant tes résultats intermédiaires, calcule la précision du modèle en t’aidant de la formule."
+            label="Avec ces nombres, calculez le taux de bonnes réponses du programme à l’aide de la formule."
             onDismiss={onTutorialDismiss}
             placement="top"
           >
@@ -553,7 +553,7 @@ function TestTableOverlay({
         if (isActive) {
           setHeaders(nextHeaders);
           setRows(
-            nextRows.map((row) => ({ ...row, [CORRECTNESS_COLUMN]: isCorrectPrediction(row) ? "✅" : "❌" })),
+            nextRows.map((row) => ({ ...row, [CORRECTNESS_COLUMN]: isCorrectPrediction(row) ? "✓ Juste" : "✗ Faux" })),
           );
           setErrorMessage(null);
         }
@@ -607,12 +607,12 @@ function TestTableOverlay({
         <div className="flex items-start justify-between gap-[18px]">
           <div>
             <h2 id="test-table-title" className="text-[28px] font-bold leading-[1.16]">
-              Données de test - {MODEL_TITLE}
+              Nouveaux dinosaures : réponses du programme
             </h2>
             <p className="mt-[6px] text-[14px] font-medium text-[#52525b]">
               {sortConfig
-                ? `Tri: ${sortConfig.column} (${sortConfig.direction === "ascending" ? "croissant" : "décroissant"})`
-                : "Tri: tableau initial"}
+                ? `Tri : ${sortConfig.column} (${sortConfig.direction === "ascending" ? "croissant" : "décroissant"})`
+                : "Tri : ordre initial"}
             </p>
           </div>
           <div className="flex items-center gap-[10px]">
@@ -809,7 +809,7 @@ export default function EvaluationPage() {
           : await fetchBlackBoxPredictionRows(modelInput);
 
       if (!rows) {
-        throw new Error("Aucun arbre entraîné n'est disponible pour ce modèle.");
+        throw new Error("Aucun arbre entraîné n'est disponible pour ce programme.");
       }
 
       setPredictionRows(rows);
@@ -827,7 +827,7 @@ export default function EvaluationPage() {
   };
   const verifyAnswers = async () => {
     if (!predictionRows) {
-      setVerificationMessage("Lance d'abord la prédiction du modèle.");
+      setVerificationMessage("Faites d'abord répondre le programme.");
       return;
     }
 
@@ -855,8 +855,8 @@ export default function EvaluationPage() {
       logAction(nextInvalidFields.size === 0 ? "accuracy_check:ok" : "accuracy_check:wrong");
       setVerificationMessage(
         nextInvalidFields.size === 0
-          ? "Tout est correct."
-          : "Certaines réponses semblent incorrectes. Les cases concernées sont indiquées en rouge.",
+          ? "Vos calculs sont corrects."
+          : "Certains de vos calculs semblent faux. Les cases concernées sont en rouge.",
       );
     } catch (error) {
       setAllCalculationsAreCorrect(false);
@@ -867,7 +867,7 @@ export default function EvaluationPage() {
   };
   const saveAndFinish = async () => {
     if (!predictionRows) {
-      setSaveErrorMessage("Lance d'abord la prédiction du modèle.");
+      setSaveErrorMessage("Faites d'abord répondre le programme.");
       return;
     }
 
@@ -896,7 +896,7 @@ export default function EvaluationPage() {
       setSaveErrorMessage(
         error instanceof Error
           ? error.message
-          : "Impossible de sauvegarder tes réponses. Vérifie l'espace disponible dans le navigateur.",
+          : "Impossible d'enregistrer vos réponses. Vérifiez l'espace disponible dans le navigateur.",
       );
     }
   };
@@ -905,7 +905,7 @@ export default function EvaluationPage() {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-zinc-50 text-zinc-900">
         <p className="rounded-3xl bg-white p-8 text-lg shadow-lg">
-          Choisis d&apos;abord une condition sur la page d&apos;accueil.
+          Choisissez d&apos;abord une condition sur la page d&apos;accueil.
         </p>
       </div>
     );
@@ -915,12 +915,7 @@ export default function EvaluationPage() {
     <ActivityInstructionsOverlay
       title="Consignes"
       onClose={closeInstructions}
-      stepImage={{
-        alt: "Étape d'évaluation du modèle",
-        height: 540,
-        src: "/Hints/StepsEval.png",
-        width: 6740,
-      }}
+      step={4}
     >
       <EvaluationInstructionsContent />
     </ActivityInstructionsOverlay>
@@ -938,18 +933,17 @@ export default function EvaluationPage() {
     );
 
     return (
-      <div className="relative flex h-dvh w-full items-center justify-center overflow-hidden bg-cover bg-center bg-no-repeat p-[40px] text-[#18181b]" style={{ backgroundImage: `url('${BACKGROUND_IMAGE}')` }}>
+      <div className={`relative flex h-dvh w-full items-center justify-center overflow-hidden p-[40px] text-[#18181b] ${PAGE_BACKGROUND_CLASS}`}>
         <ActivityInstructionsButton onPress={openInstructions} />
-        <div aria-hidden="true" className="absolute inset-0 bg-black/35" />
         <Surface className="relative flex h-full w-full max-w-[1351px] flex-col gap-[16px] p-[32px]">
           <div className="w-full text-black">
             <h1 className="text-[24px] font-bold leading-[1.34]">
-              {cardPage === "cards" ? "Évaluation: de nouveaux dinosaures" : "Calcule la précision du modèle"}
+              {cardPage === "cards" ? "Évaluation : de nouveaux dinosaures" : "Le score du programme"}
             </h1>
             <p className="mt-[6px] w-full text-[16px] leading-[1.5]">
               {cardPage === "cards"
-                ? "Le modèle n'a jamais vu ces dinosaures. Regarde ce qu'il prédit pour chacun et compare avec leur vrai régime."
-                : "Utilise les résultats pour compter les bonnes et les mauvaises prédictions, puis calcule la précision."}
+                ? "Ces 10 dinosaures ne faisaient pas partie des données d'entraînement. Pour chacun, regardez la réponse du programme et comparez-la avec son vrai régime."
+                : "Comptez les réponses justes et fausses du programme sur ces 10 nouveaux dinosaures, puis calculez son taux de bonnes réponses. Ce score est celui du programme, pas le vôtre."}
             </p>
           </div>
 
@@ -994,17 +988,17 @@ export default function EvaluationPage() {
                     isDisabled={isCheckingAnswers}
                     onPress={verifyAnswers}
                   >
-                    Vérifier mes réponses
+                    Vérifier mes calculs
                   </Button>
                   {saveErrorMessage && (
                     <p className="text-[14px] font-medium text-[#b42318]">{saveErrorMessage}</p>
                   )}
                   {canFinishEvaluation && (
                     <Button
-                      className="min-h-[40px] rounded-[22px] bg-[#0a7f38] px-[18px] text-[15px] font-medium text-white"
+                      className="min-h-[40px] rounded-[22px] bg-[#006fee] px-[18px] text-[15px] font-medium text-white"
                       onPress={saveAndFinish}
                     >
-                      Sauvegarder et finir !
+                      Enregistrer et terminer
                     </Button>
                   )}
                 </div>
@@ -1019,23 +1013,23 @@ export default function EvaluationPage() {
   }
 
   return (
-    <div className="relative flex min-h-dvh w-full items-center justify-center overflow-auto bg-cover bg-center bg-no-repeat p-[40px] text-[#18181b]" style={{ backgroundImage: `url('${BACKGROUND_IMAGE}')` }}>
+    <div className={`relative flex min-h-dvh w-full items-center justify-center overflow-auto p-[40px] text-[#18181b] ${PAGE_BACKGROUND_CLASS}`}>
       <ActivityInstructionsButton onPress={openInstructions} />
-      <div aria-hidden="true" className="absolute inset-0 bg-black/35" />
       <Surface
         className="relative flex min-h-[calc(100dvh-80px)] w-full max-w-[1351px] flex-col justify-center gap-[24px] overflow-auto p-[40px]"
       >
         <main className="relative flex w-full flex-col justify-center gap-[24px]">
           <div className="w-full text-black">
             <h1 className="text-[24px] font-bold leading-[1.34]">
-              Évaluation du modèle
+              Évaluation du programme
             </h1>
             <p className="mt-[9px] w-full text-[16px] leading-[1.5]">
-              Ton modèle arrive-t-il à bien classifier des dinosaures qu&apos;il n&apos;a encore jamais vu ? Calcule sa précision:
+              Le programme répond pour des dinosaures qui ne faisaient pas partie de l&apos;entraînement.
+              Calculez ensuite son taux de bonnes réponses.
             </p>
           </div>
 
-          <section className="flex w-full items-center justify-center overflow-x-auto py-[18px]" aria-label="Modèle à évaluer">
+          <section className="flex w-full items-center justify-center overflow-x-auto py-[18px]" aria-label="Programme à évaluer">
             <div className="flex min-w-max items-center justify-center">
               <div className="w-[545px] shrink-0">
                 <TestDataCard
@@ -1109,14 +1103,14 @@ export default function EvaluationPage() {
                   isDisabled={isCheckingAnswers}
                   onPress={verifyAnswers}
                 >
-                  Vérifier mes réponses
+                  Vérifier mes calculs
                 </Button>
                 {canFinishEvaluation && (
                   <Button
-                    className="min-h-[40px] rounded-[22px] bg-[#0a7f38] px-[18px] text-[15px] font-medium text-white"
+                    className="min-h-[40px] rounded-[22px] bg-[#006fee] px-[18px] text-[15px] font-medium text-white"
                     onPress={saveAndFinish}
                   >
-                    Sauvegarder et finir !
+                    Enregistrer et terminer
                   </Button>
                 )}
               </div>

@@ -58,17 +58,12 @@ export default function FeatureSelectionInstructions() {
           <ActivityInstructionsOverlay
             title="Consignes"
             onClose={() => setIsInstructionsOpen(false)}
-            stepImage={{
-              alt: "Étape de sélection des caractéristiques",
-              height: 540,
-              src: "/Hints/StepsFeat.png",
-              width: 6700,
-            }}
+            step={2}
           >
             <p>
               {exposure === "exposed"
-                ? "Avant d'entraîner l'algorithme, il faut préparer les données: donner le bon régime alimentaire à chaque dinosaure et choisir les caractéristiques à regarder. L'équipe d'archéologues l'a fait pour toi. Regarde ce qu'ils ont préparé."
-                : "Les données sont prêtes pour l'algorithme."}
+                ? "Avant l'entraînement du programme, il faut préparer les données : attribuer un régime alimentaire à chaque dinosaure et choisir les caractéristiques à prendre en compte. L'équipe d'archéologues l'a fait pour vous. Voici ce qu'elle a préparé."
+                : "Les données ont été préparées pour le programme."}
             </p>
           </ActivityInstructionsOverlay>
         )}
@@ -88,12 +83,7 @@ export default function FeatureSelectionInstructions() {
           <ActivityInstructionsOverlay
             title="Consignes"
             onClose={closeInstructions}
-            stepImage={{
-              alt: "Étape de sélection des caractéristiques",
-              height: 540,
-              src: "/Hints/StepsFeat.png",
-              width: 6700,
-            }}
+            step={2}
           >
             <FeatureSelectionInstructionsContent condition="WB" />
           </ActivityInstructionsOverlay>
@@ -114,12 +104,7 @@ export default function FeatureSelectionInstructions() {
           <ActivityInstructionsOverlay
             title="Consignes"
             onClose={closeInstructions}
-            stepImage={{
-              alt: "Étape de sélection des caractéristiques",
-              height: 540,
-              src: "/Hints/StepsFeat.png",
-              width: 6700,
-            }}
+            step={2}
           >
             <FeatureSelectionInstructionsContent condition="BB" />
           </ActivityInstructionsOverlay>
@@ -131,7 +116,7 @@ export default function FeatureSelectionInstructions() {
   return (
     <div className="flex min-h-dvh items-center justify-center bg-zinc-50 text-zinc-900">
       <p className="rounded-3xl bg-white p-8 text-lg shadow-lg">
-        Choisis d&apos;abord une condition sur la page d&apos;accueil.
+        Choisissez d&apos;abord une condition sur la page d&apos;accueil.
       </p>
     </div>
   );

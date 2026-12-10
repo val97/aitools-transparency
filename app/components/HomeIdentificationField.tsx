@@ -11,7 +11,7 @@ import {
   type ValidIdentificationKeys,
 } from "./key";
 
-const PERSON_LABELS = ["Élève 1", "Élève 2", "Élève 3 (facultatif)"] as const;
+const PERSON_LABELS = ["Participant 1", "Participant 2", "Participant 3 (facultatif)"] as const;
 
 type HomeIdentificationFieldProps = {
   onValidated?: (validatedKeys: ValidIdentificationKeys) => void;
@@ -48,7 +48,7 @@ export function HomeIdentificationField({ onValidated }: HomeIdentificationField
           <TextField key={personLabel} className="min-w-0" isRequired={index < 2}>
             <Label>{personLabel}</Label>
             <Input
-              placeholder="Ta clé, par ex. 123"
+              placeholder="Code, par ex. 123"
               value={identificationKeys[index]}
               onChange={(event) => updateIdentificationKey(index, event.target.value)}
             />
@@ -62,7 +62,7 @@ export function HomeIdentificationField({ onValidated }: HomeIdentificationField
       )}
       {onValidated && (
         <Button
-          className="self-center rounded-full bg-sky-600 px-8 py-3 text-sm font-semibold text-white transition hover:bg-sky-500 disabled:cursor-not-allowed disabled:opacity-45"
+          className="self-center rounded-full bg-[#006fee] px-8 py-3 text-sm font-semibold text-white transition hover:bg-[#0059c9] disabled:cursor-not-allowed disabled:opacity-45"
           isDisabled={!validation.isValid}
           onPress={validateKeys}
         >

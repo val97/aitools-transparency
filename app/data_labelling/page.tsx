@@ -64,12 +64,7 @@ export default function DataLabellingInstructions() {
           <ActivityInstructionsOverlay
             title="Consignes"
             onClose={closeInstructions}
-            stepImage={{
-              alt: "Étape d'étiquetage des données",
-              height: 540,
-              src: "/Hints/StepsEtiqu.png",
-              width: 6740,
-            }}
+            step={1}
           >
             <DataLabellingInstructionsContent condition="WB" />
           </ActivityInstructionsOverlay>
@@ -91,12 +86,7 @@ export default function DataLabellingInstructions() {
           <ActivityInstructionsOverlay
             title="Consignes"
             onClose={closeInstructions}
-            stepImage={{
-              alt: "Étape d'étiquetage des données",
-              height: 540,
-              src: "/Hints/StepsEtiqu.png",
-              width: 6740,
-            }}
+            step={1}
           >
             <DataLabellingInstructionsContent condition="BB" />
           </ActivityInstructionsOverlay>
@@ -108,7 +98,7 @@ export default function DataLabellingInstructions() {
   return (
     <div className="flex min-h-dvh items-center justify-center bg-zinc-50 text-zinc-900">
       <p className="rounded-3xl bg-white p-8 text-lg shadow-lg">
-        Choisis d&apos;abord une condition sur la page d&apos;accueil.
+        Choisissez d&apos;abord une condition sur la page d&apos;accueil.
       </p>
     </div>
   );

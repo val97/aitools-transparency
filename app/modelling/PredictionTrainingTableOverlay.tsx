@@ -60,7 +60,7 @@ export async function fetchBlackBoxTrainingPredictions(modelInput: ModelInput) {
   })
     .then(async (response) => {
       if (!response.ok) {
-        throw new Error("Impossible d’entraîner le modèle boîte noire.");
+        throw new Error("Impossible d’entraîner le programme.");
       }
 
       const responsePayload = (await response.json()) as { rows?: PredictionTableRow[] };
@@ -108,7 +108,7 @@ export function PredictionTrainingTableOverlay({
     [fetchedRows, fetchedRowsKey, providedRows, requestKey],
   );
   const missingModelInputMessage = !providedRows && !modelInput
-    ? "Aucune table de prédictions n’est disponible pour ce modèle."
+    ? "Aucun tableau de réponses n’est disponible pour ce programme."
     : null;
   const errorMessage = providedRows ? null : missingModelInputMessage ?? fetchErrorMessage;
   const isLoading = !providedRows && Boolean(modelInput) && !errorMessage && rows.length === 0;
@@ -226,8 +226,8 @@ export function PredictionTrainingTableOverlay({
             </h2>
             <p className="mt-[6px] text-[14px] font-medium text-[#52525b]">
               {sortConfig
-                ? `Tri: ${sortConfig.column} (${sortConfig.direction === "ascending" ? "croissant" : "décroissant"})`
-                : "Tri: dataframe initial"}
+                ? `Tri : ${sortConfig.column} (${sortConfig.direction === "ascending" ? "croissant" : "décroissant"})`
+                : "Tri : ordre initial"}
             </p>
           </div>
           <div className="flex items-center gap-[10px]">

@@ -158,7 +158,7 @@ export function ConditionPicker({
         <div>
           <h2 className="text-lg font-semibold">Activité originale · référence</h2>
           <p className="text-sm text-zinc-500">
-            Inchangée. Les élèves font eux-mêmes plus ou moins d&apos;étapes.
+            Inchangée. Les participants font eux-mêmes plus ou moins d&apos;étapes.
           </p>
         </div>
         <div className="grid grid-cols-3 gap-3">

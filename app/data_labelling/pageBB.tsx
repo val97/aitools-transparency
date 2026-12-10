@@ -16,9 +16,9 @@ import { dinoPictureSrc } from "@/app/lib/dinoPictures";
 import { saveDataLabellingEnd } from "@/app/lib/experimentCollection";
 import { clearDinoLabels, saveDinoLabels, type DinoDiet } from "@/app/lib/dinoLabels";
 import { ARCHAEOLOGIST_DIETS, ARCHAEOLOGIST_LABELS, SHEETS_TO_READ } from "@/app/lib/fixedData";
+import { PAGE_BACKGROUND_CLASS } from "@/app/lib/uiStyle";
 
-const imgBlackBox1 = "/background.png";
-const pageClassName = "content-stretch flex h-dvh w-full items-center justify-center overflow-hidden px-[clamp(14px,3.5vw,50px)] py-[clamp(14px,5dvh,60px)] relative";
+const pageClassName = `content-stretch flex h-dvh w-full items-center justify-center overflow-hidden px-[clamp(14px,3.5vw,50px)] py-[clamp(14px,5dvh,60px)] relative ${PAGE_BACKGROUND_CLASS}`;
 const contentClassName = "content-stretch flex flex-[1_0_0] gap-[clamp(14px,3vw,50px)] h-full w-full items-stretch justify-end min-h-0 min-w-0 relative";
 const leftPanelClassName = "flex flex-1 min-w-[clamp(120px,14vw,180px)] pt-[clamp(12px,5dvh,60px)] pl-[clamp(0px,3vw,50px)] flex-col justify-center items-end gap-[clamp(16px,5dvh,60px)] self-stretch overflow-visible";
 const stackedCardsClassName = "content-center flex flex-nowrap h-[clamp(150px,25dvh,255px)] items-center justify-end pr-[clamp(80px,13.4dvh,137px)] relative shrink-0 self-end";
@@ -180,12 +180,8 @@ export default function BlackBox({
     <div className={pageClassName} data-name="BlackBox - 1" data-node-id="4:14">
       {onShowInstructions && <ActivityInstructionsButton onPress={onShowInstructions} />}
       {tutorialStep === 1 && (
-        <DataLabellingCenterTutorialHint label="1) Lis la fiche" onDismiss={onTutorialDismiss} />
+        <DataLabellingCenterTutorialHint label="1. Lisez la fiche." onDismiss={onTutorialDismiss} />
       )}
-      <div aria-hidden="true" className="absolute inset-0 pointer-events-none">
-        <Image fill alt="" className="absolute max-w-none object-cover" sizes="100vw" src={imgBlackBox1} />
-        <div className="absolute inset-0" style={{ backgroundImage: "url('data:image/svg+xml;utf8,<svg viewBox=\\'0 0 1440 1024\\' xmlns=\\'http://www.w3.org/2000/svg\\' preserveAspectRatio=\\'none\\'><rect x=\\'0\\' y=\\'0\\' height=\\'100%\\' width=\\'100%\\' fill=\\'url(%23grad)\\' opacity=\\'0.25\\'/><defs><radialGradient id=\\'grad\\' gradientUnits=\\'userSpaceOnUse\\' cx=\\'0\\' cy=\\'0\\' r=\\'10\\' gradientTransform=\\'matrix(4.4087e-15 51.2 -72 3.1351e-15 720 512)\\'><stop stop-color=\\'rgba(102,102,102,1)\\' offset=\\'0\\'/><stop stop-color=\\'rgba(77,77,77,1)\\' offset=\\'0.25\\'/><stop stop-color=\\'rgba(51,51,51,1)\\' offset=\\'0.5\\'/><stop stop-color=\\'rgba(26,26,26,1)\\' offset=\\'0.75\\'/><stop stop-color=\\'rgba(13,13,13,1)\\' offset=\\'0.875\\'/><stop stop-color=\\'rgba(6,6,6,1)\\' offset=\\'0.9375\\'/><stop stop-color=\\'rgba(0,0,0,1)\\' offset=\\'1\\'/></radialGradient></defs></svg>')" }} />
-      </div>
       <div className={contentClassName}>
         <div className={leftPanelClassName} data-name="left">
           <div className={stackedCardsClassName} data-name="all cards left" style={{
@@ -215,18 +211,18 @@ export default function BlackBox({
             </div>
           )}
           <div className="flex w-full min-w-[180px] flex-col items-start gap-[4px] flex-[1_0_0] self-stretch">
-            <p className="font-medium text-[14px] leading-[1.43] text-[#efefef]">Tes notes:</p>
+            <p className="font-medium text-[14px] leading-[1.43] text-[#3f3f46]">Vos notes :</p>
             {tutorialStep === 2 ? (
               <DataLabellingTutorialTarget
                 className="h-full w-full"
-                label="2) Prends des notes sur chaque dinosaure"
+                label="2. Notez ce qui vous semble utile sur chaque dinosaure."
                 onDismiss={onTutorialDismiss}
                 placement="top"
               >
                 <TextArea
                   className="h-full w-full [&>div]:w-full"
                   onChange={(event) => setNotes(event.target.value)}
-                  placeholder="Écris tes notes ici..."
+                  placeholder="Vos notes…"
                   value={notes}
                 />
               </DataLabellingTutorialTarget>
@@ -234,7 +230,7 @@ export default function BlackBox({
               <TextArea
                 className="w-full h-full [&>div]:w-full"
                 onChange={(event) => setNotes(event.target.value)}
-                placeholder="Écris tes notes ici..."
+                placeholder="Vos notes…"
                 value={notes}
               />
             )}
@@ -248,7 +244,7 @@ export default function BlackBox({
                 <div className="absolute inset-x-[4%] bottom-[3%] z-10 rounded-[16px] bg-white/95 px-[16px] py-[12px] text-[#18181b] shadow-[0_8px_20px_rgba(0,0,0,0.25)]">
                   <p className="text-[14px] font-semibold leading-[1.4]">
                     L&apos;équipe d&apos;archéologues l&apos;a étiqueté{" "}
-                    <span className={diets[selectedDino] === "carnivore" ? "text-[#ff383c]" : "text-[#17c964]"}>
+                    <span className={diets[selectedDino] === "carnivore" ? "text-[#6d3fc0]" : "text-[#b5650d]"}>
                       {diets[selectedDino] === "carnivore" ? "carnivore" : "herbivore"}
                     </span>
                   </p>
@@ -260,7 +256,7 @@ export default function BlackBox({
             </>
           ) : (
             <div className="bg-[#f5f5f5] border border-dashed border-[#dedee0] flex h-full flex-col items-center justify-center gap-[24px] rounded-[20px] text-[24px] text-[#71717a] w-full">
-              <p>Tous les dinosaures ont été assignés.</p>
+              <p>Toutes les fiches ont été lues.</p>
               <Link
                 className="inline-flex h-[48px] items-center justify-center rounded-full bg-[#006fee] px-[24px] text-[16px] font-medium text-white transition hover:bg-[#0059c9]"
                 href="/feature_selection"
@@ -284,7 +280,7 @@ export default function BlackBox({
           {tutorialStep === 3 ? (
             <DataLabellingTutorialTarget
               className="w-full"
-              label="3) Passe au prochain au dinosaure"
+              label="3. Passez au dinosaure suivant."
               onDismiss={onTutorialDismiss}
               placement="left"
             >

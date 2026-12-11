@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { type ExperimentCondition } from "@/app/lib/experimentCondition";
 import { ARCHAEOLOGIST_DIETS, PREPARED_FEATURES } from "@/app/lib/fixedData";
 import { storedSessionKeys } from "@/app/lib/sessionReset";
+import { PROBE_CARDS, RESEARCHER_CODE, type ProbeCard } from "@/app/lib/sheetPauses";
 import { collectionTreeFromWhiteBoxNodes, displayQuestion } from "@/app/modelling/ModelReveal";
 import { MODEL_CONFIG } from "@/app/modelling/modelConfig";
 import { loadCsvTable } from "@/app/modelling/tableRows";
@@ -50,6 +51,10 @@ const GROUPS: IdentificationGroup[] = [1, 2, "dev"];
 
 function errorText(error: unknown) {
   return error instanceof Error ? error.message : String(error);
+}
+
+function probeName(card: ProbeCard) {
+  return card.changed ? `${card.title} (${card.values[card.changed.feature]})` : card.title;
 }
 
 function percent(correct: number, total: number) {
@@ -121,6 +126,11 @@ async function programChecks(): Promise<Check[]> {
       test.rows.length,
     );
     const run1Names = run1.rows.slice(0, RUN1_CARD_COUNT).map((row) => row.nom);
+    const probes = Object.values(PROBE_CARDS).map((card) => ({
+      card,
+      answer: predictRowWithWhiteBoxTree(card.values, nodes),
+    }));
+    const wrongProbes = probes.filter(({ card, answer }) => answer !== card.programAnswer);
 
     return [
       tree === JSON.stringify(EXPECTED_TREE)
@@ -143,6 +153,21 @@ async function programChecks(): Promise<Check[]> {
             label: "Échauffement (Run 1)",
             status: "fail",
             detail: `${run1Names.length} dinosaures dans public/data/run1/df_test.csv au lieu de ${RUN1_CARD_COUNT}.`,
+          },
+      wrongProbes.length === 0
+        ? {
+            label: "Dinosaures des feuilles",
+            status: "ok",
+            detail: `Le programme répond comme prévu : ${probes
+              .map(({ card, answer }) => `${probeName(card)} ${answer}`)
+              .join(", ")}.`,
+          }
+        : {
+            label: "Dinosaures des feuilles",
+            status: "fail",
+            detail: `Pas les réponses prévues dans app/lib/sheetPauses.ts : ${wrongProbes
+              .map(({ card, answer }) => `${probeName(card)} ${answer} au lieu de ${card.programAnswer}`)
+              .join(", ")}.`,
           },
     ];
   } catch (error) {
@@ -282,7 +307,8 @@ export function PreSessionCheck() {
           <h2 className="text-lg font-semibold">Codes des participants</h2>
           <p className="text-sm text-zinc-500">
             Un code par personne. Les codes d&apos;un groupe vont ensemble ; il en faut au moins deux. Les codes de
-            test sont enregistrés à part.
+            test sont enregistrés à part. Pour continuer après une pause « feuille », le chercheur tape le code{" "}
+            <span className="font-mono font-semibold text-zinc-700">{RESEARCHER_CODE}</span>.
           </p>
         </div>
         <table className="w-full text-left text-sm">

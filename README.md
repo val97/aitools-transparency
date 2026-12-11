@@ -4,14 +4,15 @@
 
 ## `adult-version` branch: the version for adults new to AI
 
-This branch is `trial-run-black-box` with the fixes from the 12 November trial and a plainer tone, for adults who are not fluent in AI. The flow, the conditions, the model and the keys are unchanged. Besides wording and look, it adds a study mode, a pre-session check, a clean start for each group and more complete logs (see **Running a session** and **What the session data logs** below). The start page tab for groups is now called **Participants**.
+This branch is `trial-run-black-box` with the fixes from the 12 November trial and a plainer tone, for adults who are not fluent in AI. The flow, the conditions, the model and the keys are unchanged. Besides wording and look, it adds a study mode, a pre-session check, a clean start for each group, more complete logs, and pauses for the paper sheets with prediction questions (see **Running a session** and **What the session data logs** below). The start page tab for groups is now called **Participants**.
 
 **Running a session**
 
 1. Once per computer: `git switch adult-version`, then `npm install` and `npm run setup:backend` (see [Getting Started](#getting-started)).
 2. Before the session: `npm run study`. It builds the app (10 seconds to a minute) and starts the web and Python servers in one terminal; Ctrl+C stops both. Pages open straight away (nothing compiles during the session) and the Next.js badge is gone. Only this computer can open the app; `npm run study -- --network` lets other computers use its server, and `-- --no-build` restarts without rebuilding. `npm run dev` still works for development.
-3. Open http://localhost:3000, tab **Vérification**. It checks the launch mode, the Python server, that sessions can be saved, that the program is the planned tree (Période : Jurassique supérieur ? → Poids ≥ 4 000 kg ? → Longueur ≥ 12 m ?, 100 % on training, 30 % on the test set), Run 1's 6 dinosaurs, other open tabs of the app (they would write into the same session data), and the window size (at least 1280 × 700). It also lists the participant codes. None of the checks reads participant data. If the tree is changed on purpose, update `EXPECTED_TREE` in `app/components/PreSessionCheck.tsx`.
+3. Open http://localhost:3000, tab **Vérification**. It checks the launch mode, the Python server, that sessions can be saved, that the program is the planned tree (Période : Jurassique supérieur ? → Poids ≥ 4 000 kg ? → Longueur ≥ 12 m ?, 100 % on training, 30 % on the test set), Run 1's 6 dinosaurs, the program's answers for the 4 dinosaurs of the sheet questions, other open tabs of the app (they would write into the same session data), and the window size (at least 1280 × 700). It also lists the participant codes and the researcher code. None of the checks reads participant data. If the tree is changed on purpose, update `EXPECTED_TREE` in `app/components/PreSessionCheck.tsx`.
 4. Tab **Participants**: the group types its codes. "Valider" first clears everything the previous group left in the browser (typed codes, labels, trained program, saved answers), so the next group never finds the codes filled in or the program already trained. The thank-you page has a small "Nouvelle session" link, shown once the answers are saved, that does the same and goes back to the start page.
+5. Two pauses for the paper sheets: after Run 1's six cards ("Feuille 2") and after the evaluation ("Feuille 3"). Each person fills in their own sheet. When the sheet says so, the group clicks « Afficher les dinosaures » to see the 4 dinosaurs of the prediction questions (« Que va répondre le programme ? »): the same 4 at both pauses, in a different order. Only the researcher code (`2468`, set in `app/lib/sheetPauses.ts` with the dinosaurs) lets the group go on. The session's final save happens when the last pause is closed, just before the thank-you page. The sheet text, and what each dinosaur separates, are in [docs/prediction-questions-sheets.md](docs/prediction-questions-sheets.md).
 
 **What the session data logs**
 
@@ -25,6 +26,10 @@ On top of the screens and clicks listed in [Time per screen](#time-per-screen-tr
 | `table_opened:<table>`, `table_closed:<table>` | A table window opens or closes: `training_data` (training step, C4 and C6), `training_predictions` and `test_predictions` (C1 to C3) |
 | `sort:<table>:<column>:ascending\|descending`, `sort:<table>:reset` | A column sorted in any table: the ones above, `data_preparation` (C4, C6), `program_answers` (the guess page, C4 to C7), `feature_selection` (C1 to C3) |
 | `guess_ticked:<feature>`, `guess_unticked:<feature>`, `guess_most_important:<feature>` | Each change to the feature guess (C4 to C7) |
+| `sheet_mid:dinosaurs_shown`, `sheet_post:dinosaurs_shown` | « Afficher les dinosaures » on a sheet pause: the sheet has reached the prediction questions |
+| `sheet_mid:unlocked`, `sheet_post:unlocked` | The researcher typed the code to leave the pause |
+
+Two screens are new: `sheet_mid` (after `run1_cards`, before `run1_transition`) and `sheet_post` (after `eval_accuracy`). `end` is now logged when the last pause is closed, and only then is the session added to `collections.jsonl`; the save at the end of the evaluation only updates the session's file.
 
 The final guess is also saved as fields, `FeatureGuess`: `{ "features": [...], "mostImportant": "..." }` (C4 to C7). `BBModellingAnswers` keeps the same guess as text for older analyses.
 
@@ -249,7 +254,7 @@ C1, C2 and C3 keep their own steps; on this branch they share the shorter labell
 
 ### Time per screen (trial run)
 
-Each session keeps a `TimeLog`: one line per screen reached (`run1_intro`, `run1_cards`, `run1_transition` for the black-box step, `mission`, `data_labelling`, `data_preparation` or `feature_selection`, `model_training`, `model_guess`, `model_tree`, `model_gini`, `evaluation`, `eval_cards`, `eval_accuracy`, `end`) and per key click (`help_opened`, `model_trained`, `tree_dino:…`, `gini_question:…`, `accuracy_check:ok|wrong`; more on `adult-version`, see **What the session data logs** above). Every new screen also sends the session to the server, which overwrites its file in `data/experiment-collections/`, so groups that never finish still leave their data; only the final save is added to `collections.jsonl`.
+Each session keeps a `TimeLog`: one line per screen reached (`run1_intro`, `run1_cards`, `run1_transition` for the black-box step, `mission`, `data_labelling`, `data_preparation` or `feature_selection`, `model_training`, `model_guess`, `model_tree`, `model_gini`, `evaluation`, `eval_cards`, `eval_accuracy`, `end`) and per key click (`help_opened`, `model_trained`, `tree_dino:…`, `gini_question:…`, `accuracy_check:ok|wrong`; more on `adult-version`, with the sheet pauses `sheet_mid` and `sheet_post`, see **What the session data logs** above). Every new screen also sends the session to the server, which overwrites its file in `data/experiment-collections/`, so groups that never finish still leave their data; only the final save is added to `collections.jsonl`.
 
 After class, run:
 

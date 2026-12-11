@@ -39,6 +39,7 @@ const IDLE_MINUTES = 20;
 const SCREEN_LABELS: Record<string, string> = {
   run1_intro: "BN intro",
   run1_cards: "BN cartes",
+  sheet_mid: "Feuille 2",
   run1_transition: "BN fin",
   mission: "Mission",
   data_labelling: "Fiches",
@@ -51,6 +52,7 @@ const SCREEN_LABELS: Record<string, string> = {
   evaluation: "Éval.",
   eval_cards: "Cartes",
   eval_accuracy: "Score",
+  sheet_post: "Feuille 3",
 };
 
 function formatMinutes(value: number | null | undefined) {
@@ -186,7 +188,7 @@ export function SessionsPanel() {
                 <th className="px-2 py-2 text-right font-medium" title="Clics sur « Revoir les consignes »">
                   Aide
                 </th>
-                <th className="px-2 py-2 text-right font-medium" title="Clics sur « Vérifier mes réponses »">
+                <th className="px-2 py-2 text-right font-medium" title="Clics sur « Vérifier mes calculs »">
                   Vérif.
                 </th>
               </tr>

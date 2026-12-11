@@ -79,12 +79,14 @@ type GiniResponse = {
   results?: WhiteBoxGiniResult[];
 };
 
-async function fetchGini(payload: {
+type GiniPayload = {
   features: string[];
   filters: WhiteBoxSplitFilter[];
   labels: Record<string, string>;
   dataFile: LabelledDataFile;
-}) {
+};
+
+async function postGini(payload: GiniPayload) {
   const response = await fetch("/api/modelling/gini", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -96,6 +98,16 @@ async function fetchGini(payload: {
   }
 
   return (await response.json()) as GiniResponse;
+}
+
+// Tried twice: with npm run dev, a request sent while Next compiles the route
+// can arrive without its body. The calculation changes nothing, so a retry is safe.
+async function fetchGini(payload: GiniPayload) {
+  try {
+    return await postGini(payload);
+  } catch {
+    return postGini(payload);
+  }
 }
 
 // Builds the tree the way the glass-box page does when the algorithm decides

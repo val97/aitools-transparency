@@ -349,13 +349,30 @@ export function saveEvaluationEnd({
     PerfSatisfactionAnswer: perfSatisfactionAnswer,
     ImprovementsAnswer: improvementsAnswer,
     EvalEndTime: now(),
-    TimeLog: [...currentCollection.TimeLog, { at: now(), type: "screen", name: "end" }],
   }));
 }
 
-export async function submitExperimentCollection() {
+const isEndEntry = (entry: TimeLogEntry) => entry.type === "screen" && entry.name === "end";
+
+// The researcher closed the last sheet pause: the session is over. The "end"
+// screen is logged once, even if saving has to be retried.
+export function finishExperiment() {
+  updateExperimentCollection((currentCollection) =>
+    currentCollection.TimeLog.some(isEndEntry)
+      ? currentCollection
+      : { ...currentCollection, TimeLog: [...currentCollection.TimeLog, { at: now(), type: "screen", name: "end" }] },
+  );
+}
+
+export function hasExperimentEnded() {
+  return readExperimentCollection().TimeLog.some(isEndEntry);
+}
+
+// partial: replaces the session's file only. The final save (at the very
+// end) also adds the session to collections.jsonl, once.
+export async function submitExperimentCollection({ partial = false } = {}) {
   const collection = readExperimentCollection();
-  const response = await fetch("/api/experiment/collection", {
+  const response = await fetch(`/api/experiment/collection${partial ? "?partial=1" : ""}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

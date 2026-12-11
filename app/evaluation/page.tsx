@@ -871,7 +871,8 @@ export default function EvaluationPage() {
         perfSatisfactionAnswer: "",
         improvementsAnswer: "",
       });
-      await submitExperimentCollection();
+      // The final save comes after the last sheet pause (/evaluation/fin).
+      await submitExperimentCollection({ partial: true });
       saveEvaluationResponses({
         savedAt: new Date().toISOString(),
         condition,

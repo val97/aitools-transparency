@@ -10,6 +10,7 @@ export const COLLECTION_DIR = path.join(process.cwd(), "data", "experiment-colle
 export const SCREEN_ORDER = [
   "run1_intro",
   "run1_cards",
+  "sheet_mid",
   "run1_transition",
   "mission",
   "data_labelling",
@@ -22,6 +23,7 @@ export const SCREEN_ORDER = [
   "evaluation",
   "eval_cards",
   "eval_accuracy",
+  "sheet_post",
 ];
 
 // A screen is slow when it takes this much longer than its median, and at

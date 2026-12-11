@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import Image from "next/image";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { GoGear } from "react-icons/go";
+import { SheetPause } from "@/app/components/SheetPause";
 import { DietBadge } from "@/app/evaluation/TestCardWalkthrough";
 import {
   logAction,
@@ -35,7 +36,8 @@ const CARDS_FILE: Run1DataFile = "run1/df_test.csv";
 const LABEL_COLUMN = "régime_alimentaire";
 const CARD_COUNT = 6;
 
-type Stage = "intro" | "cards" | "transition";
+// "sheet": the pause for the mid paper sheet, before the activity starts.
+type Stage = "intro" | "cards" | "sheet" | "transition";
 type ShownCard = Run1Card & { row: TrainingTableRow };
 type Run1Program = { features: string[]; cards: ShownCard[] };
 
@@ -235,11 +237,11 @@ export function Run1Activity({ onComplete }: { onComplete: () => void }) {
     loadProgram();
   };
 
-  // The intro is logged by the start page; the next screens here. A layout
-  // effect, so the screen is logged before the first card (children's
-  // effects run before their parent's).
+  // The intro is logged by the start page and the sheet pause by itself; the
+  // other screens here. A layout effect, so the screen is logged before the
+  // first card (children's effects run before their parent's).
   useLayoutEffect(() => {
-    if (stage !== "intro") {
+    if (stage === "cards" || stage === "transition") {
       logScreen(`run1_${stage}`);
     }
   }, [stage]);
@@ -250,7 +252,7 @@ export function Run1Activity({ onComplete }: { onComplete: () => void }) {
     loadProgram();
   }, [loadProgram]);
 
-  if (hasFailed && stage !== "intro") {
+  if (hasFailed && stage === "cards") {
     return (
       <div className="flex flex-col items-center gap-4 text-center">
         <p className="text-zinc-600">Le programme ne répond pas. Le serveur Python est-il lancé ?</p>
@@ -274,10 +276,14 @@ export function Run1Activity({ onComplete }: { onComplete: () => void }) {
             program.cards.map(({ nom, programAnswer, correctGroup }) => ({ nom, programAnswer, correctGroup })),
             program.features,
           );
-          setStage("transition");
+          setStage("sheet");
         }}
       />
     );
+  }
+
+  if (stage === "sheet") {
+    return <SheetPause pause="mid" onUnlock={() => setStage("transition")} />;
   }
 
   if (stage === "transition") {

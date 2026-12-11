@@ -82,7 +82,7 @@ function formatQuestion(split: WhiteBoxGiniResult) {
 }
 
 // "poids (kg)" -> { name: "Poids", unit: "kg" }.
-function splitFeatureName(feature: string) {
+export function splitFeatureName(feature: string) {
   const match = feature.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
   const name = (match ? match[1] : feature).trim();
 
@@ -111,7 +111,7 @@ export function displayQuestion(split: WhiteBoxGiniResult) {
 }
 
 // A dinosaur's own value for a feature: "50 kg", "oui", "Crétacé inférieur".
-function displayFeatureValue(feature: string, value: string | number | boolean | undefined) {
+export function displayFeatureValue(feature: string, value: string | number | boolean | undefined) {
   if (value === undefined) {
     return "";
   }

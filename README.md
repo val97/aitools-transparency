@@ -4,7 +4,29 @@
 
 ## `adult-version` branch: the version for adults new to AI
 
-This branch is `trial-run-black-box` with the fixes from the 12 November trial and a plainer tone, for adults who are not fluent in AI. The flow, the conditions, the model, the keys and the saved data are unchanged; only wording and look change. To run it, follow the `trial-run-black-box` steps below with `git switch adult-version` (the start page tab is now called **Participants**).
+This branch is `trial-run-black-box` with the fixes from the 12 November trial and a plainer tone, for adults who are not fluent in AI. The flow, the conditions, the model and the keys are unchanged. Besides wording and look, it adds a study mode, a pre-session check, a clean start for each group and more complete logs (see **Running a session** and **What the session data logs** below). The start page tab for groups is now called **Participants**.
+
+**Running a session**
+
+1. Once per computer: `git switch adult-version`, then `npm install` and `npm run setup:backend` (see [Getting Started](#getting-started)).
+2. Before the session: `npm run study`. It builds the app (10 seconds to a minute) and starts the web and Python servers in one terminal; Ctrl+C stops both. Pages open straight away (nothing compiles during the session) and the Next.js badge is gone. Only this computer can open the app; `npm run study -- --network` lets other computers use its server, and `-- --no-build` restarts without rebuilding. `npm run dev` still works for development.
+3. Open http://localhost:3000, tab **Vérification**. It checks the launch mode, the Python server, that sessions can be saved, that the program is the planned tree (Période : Jurassique supérieur ? → Poids ≥ 4 000 kg ? → Longueur ≥ 12 m ?, 100 % on training, 30 % on the test set), Run 1's 6 dinosaurs, other open tabs of the app (they would write into the same session data), and the window size (at least 1280 × 700). It also lists the participant codes. None of the checks reads participant data. If the tree is changed on purpose, update `EXPECTED_TREE` in `app/components/PreSessionCheck.tsx`.
+4. Tab **Participants**: the group types its codes. "Valider" first clears everything the previous group left in the browser (typed codes, labels, trained program, saved answers), so the next group never finds the codes filled in or the program already trained. The thank-you page has a small "Nouvelle session" link, shown once the answers are saved, that does the same and goes back to the start page.
+
+**What the session data logs**
+
+On top of the screens and clicks listed in [Time per screen](#time-per-screen-trial-run), `TimeLog` gets these actions:
+
+| Action | When |
+|---|---|
+| `run1_card:<nom>` | A Run 1 card is shown; its time runs until the next entry |
+| `eval_card:<nom>` | An evaluation card is shown (C4 to C7) |
+| `instructions_closed` | "Compris" on an instruction box; reading time runs from the screen (or `help_opened`) to here |
+| `table_opened:<table>`, `table_closed:<table>` | A table window opens or closes: `training_data` (training step, C4 and C6), `training_predictions` and `test_predictions` (C1 to C3) |
+| `sort:<table>:<column>:ascending\|descending`, `sort:<table>:reset` | A column sorted in any table: the ones above, `data_preparation` (C4, C6), `program_answers` (the guess page, C4 to C7), `feature_selection` (C1 to C3) |
+| `guess_ticked:<feature>`, `guess_unticked:<feature>`, `guess_most_important:<feature>` | Each change to the feature guess (C4 to C7) |
+
+The final guess is also saved as fields, `FeatureGuess`: `{ "features": [...], "mostImportant": "..." }` (C4 to C7). `BBModellingAnswers` keeps the same guess as text for older analyses.
 
 **Fixes from the trial run**
 
@@ -122,7 +144,7 @@ The current repository is organized as follows:
 │
 ├── data/                        # Dataset files used by the application
 ├── public/                      # Static assets such as images and csv files
-├── scripts/                     # Backend setup, npm run timings and its shared calculations
+├── scripts/                     # Backend setup, npm run study, npm run timings and its shared calculations
 ├── package.json                 # Project dependencies and npm scripts
 ├── README.md                    # Repository documentation
 └── AI Tools compressed.pdf      # Project final report
@@ -202,7 +224,7 @@ To ensure data collection, a set of user keys was created in order to assigned t
 
 The third user key is always optional.
 
-Quicker for testing: the start page has three tabs. "Élèves" ("Participants" on `adult-version`) is where groups enter their keys (the default, used in class). "Sessions" shows the time per screen of every session (see [Time per screen](#time-per-screen-trial-run)). "Tester une condition" shows the new activities (C4 to C7) as a 2×2 grid and the original activity (C1 to C3, kept as the reference), each card saying what is visible; one click starts that condition with its developer keys (group "dev"). After the choice, a "Mode test" badge names the condition and "Changer" goes back.
+Quicker for testing: the start page has three tabs (four on `adult-version`, with "Vérification", the pre-session check). "Élèves" ("Participants" on `adult-version`) is where groups enter their keys (the default, used in class). "Sessions" shows the time per screen of every session (see [Time per screen](#time-per-screen-trial-run)). "Tester une condition" shows the new activities (C4 to C7) as a 2×2 grid and the original activity (C1 to C3, kept as the reference), each card saying what is visible; one click starts that condition with its developer keys (group "dev"). After the choice, a "Mode test" badge names the condition and "Changer" goes back.
 
 ### Conditions C4 to C7 (same actions, different transparency)
 
@@ -219,7 +241,7 @@ In C5 and C6 the revealed tree is drawn like C1's tree: question cards with NON/
 
 One archaeologist label is deliberately wrong (`MISLABELLED_DINO` in `app/lib/fixedData.ts`, default Styracosaurus labelled carnivore). Set it to `null` for correct labels only. With the default features (bipède, longueur, poids, période) the tree gets 100% on training and 30% on the test set; with no wrong label, 50%.
 
-The feature guess is saved in `BBModellingAnswers` (C4 to C7), and `TrainedTree` (C5 and C6, saved when the model is opened). On this branch the free-text fields (`FeatureSelectionReason`, `PerfSatisfactionAnswer`, `ImprovementsAnswer`) stay empty: those questions are on the paper pre/post sheet.
+The feature guess is saved in `BBModellingAnswers` (C4 to C7; also as fields in `FeatureGuess` on `adult-version`), and `TrainedTree` (C5 and C6, saved when the model is opened). On this branch the free-text fields (`FeatureSelectionReason`, `PerfSatisfactionAnswer`, `ImprovementsAnswer`) stay empty: those questions are on the paper pre/post sheet.
 
 Participant keys: C4 group 1 `921, 534, 267`, group 2 `418, 893, 652`; C5 group 1 `731, 146, 395`, group 2 `587, 812, 269`; C6 group 1 `643, 358, 972`, group 2 `415, 786, 239`; C7 group 1 `527, 864, 193`, group 2 `346, 615, 958`.
 
@@ -227,7 +249,7 @@ C1, C2 and C3 keep their own steps; on this branch they share the shorter labell
 
 ### Time per screen (trial run)
 
-Each session keeps a `TimeLog`: one line per screen reached (`run1_intro`, `run1_cards`, `run1_transition` for the black-box step, `mission`, `data_labelling`, `data_preparation` or `feature_selection`, `model_training`, `model_guess`, `model_tree`, `model_gini`, `evaluation`, `eval_cards`, `eval_accuracy`, `end`) and per key click (`help_opened`, `model_trained`, `tree_dino:…`, `gini_question:…`, `accuracy_check:ok|wrong`). Every new screen also sends the session to the server, which overwrites its file in `data/experiment-collections/`, so groups that never finish still leave their data; only the final save is added to `collections.jsonl`.
+Each session keeps a `TimeLog`: one line per screen reached (`run1_intro`, `run1_cards`, `run1_transition` for the black-box step, `mission`, `data_labelling`, `data_preparation` or `feature_selection`, `model_training`, `model_guess`, `model_tree`, `model_gini`, `evaluation`, `eval_cards`, `eval_accuracy`, `end`) and per key click (`help_opened`, `model_trained`, `tree_dino:…`, `gini_question:…`, `accuracy_check:ok|wrong`; more on `adult-version`, see **What the session data logs** above). Every new screen also sends the session to the server, which overwrites its file in `data/experiment-collections/`, so groups that never finish still leave their data; only the final save is added to `collections.jsonl`.
 
 After class, run:
 

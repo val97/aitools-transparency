@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { Button } from "@heroui/react";
 import { useRouter } from "next/navigation";
 import { readEvaluationResponses } from "@/app/lib/evaluationResponses";
+import { clearSessionData } from "@/app/lib/sessionReset";
 import { PAGE_BACKGROUND_CLASS } from "@/app/lib/uiStyle";
 
 const subscribeToStorage = () => () => {};
@@ -17,6 +18,10 @@ export default function EvaluationFinishedPage() {
     getSavedResponsesSnapshot,
     getServerSavedResponsesSnapshot,
   );
+  const startNewSession = () => {
+    clearSessionData();
+    router.push("/");
+  };
 
   return (
     <div
@@ -39,6 +44,16 @@ export default function EvaluationFinishedPage() {
           >
             Retour à l&apos;évaluation
           </Button>
+        )}
+        {/* For the researcher, once the answers are on the server. */}
+        {hasSavedResponses === true && (
+          <button
+            className="mt-[28px] text-[13px] font-medium text-[#71717a] underline underline-offset-4 hover:text-[#3f3f46]"
+            onClick={startNewSession}
+            type="button"
+          >
+            Nouvelle session : effacer ce navigateur pour le groupe suivant
+          </button>
         )}
       </main>
     </div>

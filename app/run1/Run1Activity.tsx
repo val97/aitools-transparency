@@ -2,10 +2,11 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import Image from "next/image";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { GoGear } from "react-icons/go";
 import { DietBadge } from "@/app/evaluation/TestCardWalkthrough";
 import {
+  logAction,
   logScreen,
   markRun1Start,
   saveRun1End,
@@ -138,6 +139,14 @@ function Intro({ cardNames, onNext }: { cardNames: string[]; onNext: () => void 
 function CardWalkthrough({ cards, onComplete }: { cards: ShownCard[]; onComplete: () => void }) {
   const [index, setIndex] = useState(0);
   const card = cards[index];
+  const cardName = card?.nom;
+
+  // One entry per card shown: its time runs until the next entry.
+  useEffect(() => {
+    if (cardName) {
+      logAction(`run1_card:${cardName}`, { skipRepeat: true });
+    }
+  }, [cardName]);
 
   if (!card) {
     return null;
@@ -226,8 +235,10 @@ export function Run1Activity({ onComplete }: { onComplete: () => void }) {
     loadProgram();
   };
 
-  // The intro is logged by the start page; the next screens here.
-  useEffect(() => {
+  // The intro is logged by the start page; the next screens here. A layout
+  // effect, so the screen is logged before the first card (children's
+  // effects run before their parent's).
+  useLayoutEffect(() => {
     if (stage !== "intro") {
       logScreen(`run1_${stage}`);
     }

@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@heroui/react";
 import { GoGear } from "react-icons/go";
 import { DietTag } from "@/app/components/DietTag";
+import { logAction } from "@/app/lib/experimentCollection";
 import { RIGHT_COLOR, WRONG_COLOR } from "@/app/lib/uiStyle";
 import { ModelTreeView } from "@/app/modelling/ModelReveal";
 import { type TrainingTableRow } from "@/app/modelling/tableRows";
@@ -140,6 +141,14 @@ export function TestCardWalkthrough({
     () => new Set((paths[index] ?? []).map((node) => node.id)),
     [index, paths],
   );
+  const rowName = row ? String(row.nom ?? "") : "";
+
+  // One entry per dinosaur shown: its time runs until the next entry.
+  useEffect(() => {
+    if (rowName) {
+      logAction(`eval_card:${rowName}`, { skipRepeat: true });
+    }
+  }, [rowName]);
 
   if (!row) {
     return null;

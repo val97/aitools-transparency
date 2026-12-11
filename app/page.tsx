@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { ConditionPicker, describeCondition } from "./components/ConditionPicker";
 import { HomeIdentificationField } from "./components/HomeIdentificationField";
+import { PreSessionCheck } from "./components/PreSessionCheck";
 import { SessionsPanel } from "./components/SessionsPanel";
 import { type ValidIdentificationKeys } from "./components/key";
 import { logScreen, markRun2Start, startExperiment } from "./lib/experimentCollection";
 import { type ExperimentCondition, saveExperimentCondition } from "./lib/experimentCondition";
+import { clearSessionData } from "./lib/sessionReset";
 import { StepStrip } from "./components/StepVisuals";
 import { PAGE_BACKGROUND_CLASS } from "./lib/uiStyle";
 import { Run1Activity } from "./run1/Run1Activity";
@@ -31,12 +33,13 @@ const PRESENTATION_TEXT = (
   </>
 );
 
-type StartMode = "students" | "test" | "sessions";
+type StartMode = "students" | "check" | "test" | "sessions";
 // After identification, Run 1 (black-box warm-up), then Run 2 starts with the mission.
 type HomeStage = "identification" | "run1" | "run2";
 
 const START_MODES: { id: StartMode; label: string }[] = [
   { id: "students", label: "Participants" },
+  { id: "check", label: "Vérification" },
   { id: "test", label: "Tester une condition" },
   { id: "sessions", label: "Sessions" },
 ];
@@ -47,6 +50,8 @@ export default function Home() {
   const [testCondition, setTestCondition] = useState<ExperimentCondition | null>(null);
 
   const validateIdentification = (validatedKeys: ValidIdentificationKeys) => {
+    // Nothing from the previous group carries over, the typed codes included.
+    clearSessionData();
     saveExperimentCondition(validatedKeys.condition);
     startExperiment({
       condition: validatedKeys.condition,
@@ -110,6 +115,8 @@ export default function Home() {
                 </p>
                 <HomeIdentificationField onValidated={validateIdentification} />
               </div>
+            ) : startMode === "check" ? (
+              <PreSessionCheck />
             ) : startMode === "sessions" ? (
               <SessionsPanel />
             ) : (

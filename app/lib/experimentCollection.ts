@@ -7,8 +7,12 @@ import { type IdentificationGroup, type IdentificationKey } from "@/app/componen
 
 export type FeatureTypeAttempts = Record<number, Record<string, string>>;
 // One line per screen reached and per key click, to see where groups get
-// stuck (scripts/timings.mjs turns it into minutes per screen).
+// stuck (scripts/timings.mjs turns it into minutes per screen). The action
+// names are listed in the README ("What the session data logs").
 export type TimeLogEntry = { at: string; type: "screen" | "action"; name: string };
+// C4 to C7: the features ticked on the guess page and the one picked as the
+// most important, as they were when the group left the page.
+export type FeatureGuessAnswer = { features: string[]; mostImportant: string };
 export type TrainedTreeNode = string | Record<string, { yes: TrainedTreeNode; no: TrainedTreeNode }>;
 
 export type Run1Card = { nom: string; programAnswer: string; correctGroup: string };
@@ -38,6 +42,7 @@ export type ExperimentCollection = {
   ModelStartTime: string | null;
   TrainedTree: TrainedTreeNode | null;
   BBModellingAnswers: string | null;
+  FeatureGuess: FeatureGuessAnswer | null;
   ModelTrainingAccuracyPercent: number | null;
   ModelEndTime: string | null;
   EvalStartTime: string | null;
@@ -80,6 +85,7 @@ function emptyCollection(): ExperimentCollection {
     ModelStartTime: null,
     TrainedTree: null,
     BBModellingAnswers: null,
+    FeatureGuess: null,
     ModelTrainingAccuracyPercent: null,
     ModelEndTime: null,
     EvalStartTime: null,
@@ -207,7 +213,13 @@ export function logScreen(name: string) {
   void saveProgress();
 }
 
-export function logAction(name: string) {
+// skipRepeat drops an entry identical to the previous one: for actions logged
+// from an effect, which React runs twice in development.
+export function logAction(name: string, { skipRepeat = false } = {}) {
+  if (skipRepeat && readExperimentCollection().TimeLog.at(-1)?.name === name) {
+    return;
+  }
+
   appendTimeLog("action", name);
 }
 
@@ -298,13 +310,18 @@ export function saveTrainedTree(trainedTree: TrainedTreeNode | null) {
   }));
 }
 
-export function saveModelEnd(blackBoxAnswers: string | null, modelTrainingAccuracyPercent: number | null = null) {
+export function saveModelEnd(
+  blackBoxAnswers: string | null,
+  modelTrainingAccuracyPercent: number | null = null,
+  featureGuess: FeatureGuessAnswer | null = null,
+) {
   const condition = readExperimentCondition();
 
   updateExperimentCollection((currentCollection) => ({
     ...currentCollection,
     TrainedTree: isModelOpen(condition) ? currentCollection.TrainedTree : null,
     BBModellingAnswers: blackBoxAnswers,
+    FeatureGuess: featureGuess,
     ModelTrainingAccuracyPercent: modelTrainingAccuracyPercent,
     ModelEndTime: now(),
   }));

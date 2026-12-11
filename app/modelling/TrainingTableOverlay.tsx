@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@heroui/react";
-import { DataTable, type SortConfig } from "@/app/components";
+import { DataTable } from "@/app/components";
 import { type ModelDataFile } from "./modelConfig";
 import { type WhiteBoxSplitFilter } from "./trainingState";
 import { compareCellValues, loadLabelledTrainingRows, type TrainingTableRow } from "./tableRows";
 import { rowMatchesWhiteBoxFilter } from "./whiteBoxTree";
+import { useLoggedSort } from "@/app/lib/tableSort";
 
 const LABEL_COLUMN = "régime_alimentaire";
 const EMPTY_FILTERS: WhiteBoxSplitFilter[] = [];
@@ -27,7 +28,7 @@ export function TrainingTableOverlay({
   const [headers, setHeaders] = useState<string[]>([]);
   const [rows, setRows] = useState<TrainingTableRow[]>([]);
   const [changedCells, setChangedCells] = useState<Set<string>>(new Set());
-  const [sortConfig, setSortConfig] = useState<SortConfig>(null);
+  const { sortConfig, sortBy: updateSort, resetSort } = useLoggedSort("training_data");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [loadedDataFile, setLoadedDataFile] = useState<ModelDataFile | null>(null);
   const isLoading = loadedDataFile !== dataFile && !errorMessage;
@@ -75,19 +76,6 @@ export function TrainingTableOverlay({
     });
   }, [rows, sortConfig]);
 
-  const updateSort = (column: string) => {
-    setSortConfig((currentSort) => {
-      if (currentSort?.column !== column) {
-        return { column, direction: "ascending" };
-      }
-
-      return {
-        column,
-        direction: currentSort.direction === "ascending" ? "descending" : "ascending",
-      };
-    });
-  };
-
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/45 px-[32px] py-[32px] backdrop-blur-[2px]">
       <section
@@ -116,7 +104,7 @@ export function TrainingTableOverlay({
             <Button
               className="rounded-full border border-[#c9c9cf] bg-white px-[14px] py-[8px] text-[14px] font-medium text-[#27272a] transition hover:border-[#71717a] disabled:cursor-not-allowed disabled:opacity-45"
               isDisabled={!sortConfig}
-              onPress={() => setSortConfig(null)}
+              onPress={resetSort}
             >
               Réinitialiser le tri
             </Button>

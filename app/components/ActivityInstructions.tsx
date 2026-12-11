@@ -52,7 +52,11 @@ export function ActivityInstructionsOverlay({
         <div className="flex justify-end">
           <Button
             className="min-h-[40px] rounded-full bg-[#006fee] px-[18px] text-[15px] font-medium text-white"
-            onPress={onClose}
+            onPress={() => {
+              // Reading time: from the screen (or "help_opened") to here.
+              logAction("instructions_closed");
+              onClose();
+            }}
           >
             Compris
           </Button>

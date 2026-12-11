@@ -48,6 +48,7 @@ import { markModelAsTrained, useModelTrainingResult, type ModelTrainingResult } 
 import { compareCellValues, computeTrainingAccuracy, type PredictionTableRow, type TableCellValue } from "./tableRows";
 import { DietTag } from "@/app/components/DietTag";
 import { PAGE_BACKGROUND_CLASS } from "@/app/lib/uiStyle";
+import { useLoggedSort } from "@/app/lib/tableSort";
 
 type ModelCardProps = {
   isTrained: boolean;
@@ -64,6 +65,11 @@ type TableOverlayState = {
   modelInput?: ModelInput;
   rows?: PredictionTableRow[];
 } | null;
+
+const TABLE_LOG_NAMES: Record<NonNullable<TableOverlayState>["kind"], string> = {
+  training: "training_data",
+  predictions: "training_predictions",
+};
 
 type SurfaceProps = {
   children: ReactNode;
@@ -402,11 +408,14 @@ function FeatureGuessForm({
   isLocked: boolean;
   onChange: (guess: FeatureGuess) => void;
 }) {
+  // Each change is logged, so the log shows how the guess was built.
   const toggleFeature = (feature: string) => {
-    const nextFeatures = guess.features.includes(feature)
+    const isTicked = guess.features.includes(feature);
+    const nextFeatures = isTicked
       ? guess.features.filter((current) => current !== feature)
       : features.filter((current) => current === feature || guess.features.includes(current));
 
+    logAction(`${isTicked ? "guess_unticked" : "guess_ticked"}:${feature}`);
     onChange({
       ...guess,
       features: nextFeatures,
@@ -437,7 +446,10 @@ function FeatureGuessForm({
           className="min-h-[32px] flex-1 rounded-[10px] border border-[#c9c9cf] bg-white px-[8px]"
           value={guess.mostImportant}
           disabled={isLocked || guess.features.length === 0}
-          onChange={(event) => onChange({ ...guess, mostImportant: event.target.value })}
+          onChange={(event) => {
+            logAction(`guess_most_important:${event.target.value}`);
+            onChange({ ...guess, mostImportant: event.target.value });
+          }}
         >
           <option value="">Choisir…</option>
           {guess.features.map((feature) => (
@@ -518,7 +530,7 @@ function TrainingOutputsTable({
   rows: PredictionTableRow[];
   features: string[];
 }) {
-  const [sortConfig, setSortConfig] = useState<SortConfig>(null);
+  const { sortConfig, sortBy: updateSort } = useLoggedSort("program_answers");
 
   const sortedRows = useMemo(() => {
     if (!sortConfig) {
@@ -535,19 +547,6 @@ function TrainingOutputsTable({
       return sortConfig.direction === "ascending" ? comparison : -comparison;
     });
   }, [rows, sortConfig]);
-
-  const updateSort = (column: string) => {
-    setSortConfig((currentSort) => {
-      if (currentSort?.column !== column) {
-        return { column, direction: "ascending" };
-      }
-
-      return {
-        column,
-        direction: currentSort.direction === "ascending" ? "descending" : "ascending",
-      };
-    });
-  };
 
   return (
     <section
@@ -753,6 +752,20 @@ function ModellingPageContent() {
     });
   };
 
+  // Logged as "table_opened:<table>" and "table_closed:<table>", with the
+  // same table names as the sort entries made in between.
+  const openTable = (overlay: NonNullable<TableOverlayState>) => {
+    logAction(`table_opened:${TABLE_LOG_NAMES[overlay.kind]}`);
+    setTableOverlay(overlay);
+  };
+  const closeTable = () => {
+    if (tableOverlay) {
+      logAction(`table_closed:${TABLE_LOG_NAMES[tableOverlay.kind]}`);
+    }
+
+    setTableOverlay(null);
+  };
+
   const trainModel = async () => {
     logAction("model_trained");
 
@@ -805,6 +818,7 @@ function ModellingPageContent() {
           ? formatFeatureGuess(featureGuess)
           : [BLACK_BOX_REFLECTION_PROMPT, blackBoxReflection].join("\n"),
       modelTrainingAccuracyPercent(trainingResult),
+      showOutputs ? featureGuess : null,
     );
     router.push("/evaluation");
   };
@@ -970,7 +984,7 @@ function ModellingPageContent() {
                   displayFeatures={trainingDataFeatures}
                   modelInput={modelInput}
                   onInspectTable={
-                    showTables ? () => setTableOverlay({ kind: "training", dataFile: modelInput.data }) : undefined
+                    showTables ? () => openTable({ kind: "training", dataFile: modelInput.data }) : undefined
                   }
                   tutorialHint={showOutputs ? PREPARED_DATA_TRAINING_CARD_HINT : TRAINING_CARD_HINT}
                   tutorialStep={tutorialStep}
@@ -1011,9 +1025,9 @@ function ModellingPageContent() {
                         !showTables || showOutputs
                           ? undefined
                           : trainingResult.predictionRows?.length
-                          ? () => setTableOverlay({ kind: "predictions", modelInput, rows: trainingResult.predictionRows })
+                          ? () => openTable({ kind: "predictions", modelInput, rows: trainingResult.predictionRows })
                           : condition === "BB"
-                          ? () => setTableOverlay({ kind: "predictions", modelInput })
+                          ? () => openTable({ kind: "predictions", modelInput })
                           : undefined
                       }
                       tutorialStep={tutorialStep}
@@ -1062,13 +1076,13 @@ function ModellingPageContent() {
         tableOverlay.kind === "training" ? (
           <TrainingTableOverlay
             dataFile={tableOverlay.dataFile}
-            onClose={() => setTableOverlay(null)}
+            onClose={closeTable}
           />
         ) : (
           <PredictionTrainingTableOverlay
             modelInput={tableOverlay.modelInput}
             rows={tableOverlay.rows}
-            onClose={() => setTableOverlay(null)}
+            onClose={closeTable}
           />
         )
       )}

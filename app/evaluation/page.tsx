@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Button, Surface as HeroSurface, Input, Tooltip } from "@heroui/react";
 import { useRouter } from "next/navigation";
 import { GoGear } from "react-icons/go";
@@ -9,7 +9,6 @@ import {
   ActivityInstructionsOverlay,
   DataTable,
   EvaluationInstructionsContent,
-  type SortConfig,
 } from "@/app/components";
 import { readDinoLabels } from "@/app/lib/dinoLabels";
 import { saveEvaluationResponses } from "@/app/lib/evaluationResponses";
@@ -41,6 +40,7 @@ import { buildWhiteBoxPredictionRows } from "@/app/modelling/whiteBoxTree";
 import { DietTag } from "@/app/components/DietTag";
 import { PAGE_BACKGROUND_CLASS } from "@/app/lib/uiStyle";
 import { TestCardWalkthrough, TestResultsTable } from "./TestCardWalkthrough";
+import { useLoggedSort } from "@/app/lib/tableSort";
 
 type AccuracyField = "correct" | "wrong" | "total" | "accuracy";
 type AccuracyInputs = Record<AccuracyField, string>;
@@ -539,7 +539,7 @@ function TestTableOverlay({
 }) {
   const [headers, setHeaders] = useState<string[]>([]);
   const [rows, setRows] = useState<TestTableRow[]>([]);
-  const [sortConfig, setSortConfig] = useState<SortConfig>(null);
+  const { sortConfig, sortBy: updateSort, resetSort } = useLoggedSort("test_predictions");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -583,19 +583,6 @@ function TestTableOverlay({
     });
   }, [rows, sortConfig]);
 
-  const updateSort = (column: string) => {
-    setSortConfig((currentSort) => {
-      if (currentSort?.column !== column) {
-        return { column, direction: "ascending" };
-      }
-
-      return {
-        column,
-        direction: currentSort.direction === "ascending" ? "descending" : "ascending",
-      };
-    });
-  };
-
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/45 px-[32px] py-[32px] backdrop-blur-[2px]">
       <section
@@ -619,7 +606,7 @@ function TestTableOverlay({
             <Button
               className="rounded-full border border-[#c9c9cf] bg-white px-[14px] py-[8px] text-[14px] font-medium text-[#27272a] transition hover:border-[#71717a] disabled:cursor-not-allowed disabled:opacity-45"
               isDisabled={!sortConfig}
-              onPress={() => setSortConfig(null)}
+              onPress={resetSort}
             >
               Réinitialiser le tri
             </Button>
@@ -702,7 +689,9 @@ export default function EvaluationPage() {
     markCollectionStepStart("Eval");
   }, []);
 
-  useEffect(() => {
+  // A layout effect, so the screen is logged before the first "eval_card"
+  // entry (children's effects run before their parent's).
+  useLayoutEffect(() => {
     if (resolvedCondition) {
       logScreen(cardPage ? `eval_${cardPage}` : "evaluation");
     }
@@ -1054,7 +1043,10 @@ export default function EvaluationPage() {
                   <div className="shrink-0">
                     <PredictionSummary
                       rows={predictionRows}
-                      onInspectTable={() => setTableOverlay({ modelInput, rows: predictionRows })}
+                      onInspectTable={() => {
+                        logAction("table_opened:test_predictions");
+                        setTableOverlay({ modelInput, rows: predictionRows });
+                      }}
                       tutorialStep={tutorialStep}
                       onTutorialDismiss={advanceTutorial}
                     />
@@ -1122,7 +1114,10 @@ export default function EvaluationPage() {
         <TestTableOverlay
           displayFeatures={evaluationDataFeatures}
           modelInput={tableOverlay.modelInput}
-          onClose={() => setTableOverlay(null)}
+          onClose={() => {
+            logAction("table_closed:test_predictions");
+            setTableOverlay(null);
+          }}
           rows={tableOverlay.rows}
         />
       )}

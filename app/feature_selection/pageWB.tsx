@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@heroui/react";
-import { ActivityInstructionsButton, DataTable, type SortConfig } from "@/app/components";
+import { ActivityInstructionsButton, DataTable } from "@/app/components";
 import {
   FeatureSelectionTutorialTarget,
   PeriodHeaderHint,
@@ -13,6 +13,7 @@ import {
 import { readDinoLabels } from "@/app/lib/dinoLabels";
 import { saveFeatureSelectionEnd } from "@/app/lib/experimentCollection";
 import { writeSelectedFeatures } from "@/app/lib/featureSelectionState";
+import { useLoggedSort } from "@/app/lib/tableSort";
 
 type TableRow = Record<string, string>;
 type FeatureSelectionBlackBoxProps = {
@@ -110,7 +111,7 @@ export default function FeatureSelectionBlackBox({
   const [hasValidatedFeatures, setHasValidatedFeatures] = useState(false);
   const [featureSelectionReason, setFeatureSelectionReason] = useState("");
   const [featureImportanceOrder, setFeatureImportanceOrder] = useState("");
-  const [sortConfig, setSortConfig] = useState<SortConfig>(null);
+  const { sortConfig, sortBy: updateSort, resetSort } = useLoggedSort("feature_selection");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -221,19 +222,6 @@ export default function FeatureSelectionBlackBox({
     }
   };
 
-  const updateSort = (column: string) => {
-    setSortConfig((currentSort) => {
-      if (currentSort?.column !== column) {
-        return { column, direction: "ascending" };
-      }
-
-      return {
-        column,
-        direction: currentSort.direction === "ascending" ? "descending" : "ascending",
-      };
-    });
-  };
-
   return (
     <div
       className="relative flex min-h-dvh w-full items-center justify-center overflow-hidden bg-cover bg-center bg-no-repeat px-[50px] py-[60px] text-[#18181b]"
@@ -332,7 +320,7 @@ export default function FeatureSelectionBlackBox({
               <Button
                 className="rounded-full border border-[#c9c9cf] bg-white px-[14px] py-[8px] text-[14px] font-medium text-[#27272a] transition hover:border-[#71717a] disabled:cursor-not-allowed disabled:opacity-45"
                 isDisabled={!sortConfig}
-                onPress={() => setSortConfig(null)}
+                onPress={resetSort}
               >
                 Réinitialiser le tri
               </Button>

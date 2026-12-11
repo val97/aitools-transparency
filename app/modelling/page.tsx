@@ -26,6 +26,7 @@ import { dinoPictureSrc } from "@/app/lib/dinoPictures";
 import {
   logAction,
   logScreen,
+  logSort,
   markCollectionStepStart,
   saveModelEnd,
   saveTrainedTree,
@@ -49,7 +50,6 @@ import { markModelAsTrained, useModelTrainingResult, type ModelTrainingResult } 
 import { compareCellValues, computeTrainingAccuracy, type PredictionTableRow, type TableCellValue } from "./tableRows";
 import { DietTag } from "@/app/components/DietTag";
 import { PAGE_BACKGROUND_CLASS } from "@/app/lib/uiStyle";
-import { useLoggedSort } from "@/app/lib/tableSort";
 
 type ModelCardProps = {
   isTrained: boolean;
@@ -66,11 +66,6 @@ type TableOverlayState = {
   modelInput?: ModelInput;
   rows?: PredictionTableRow[];
 } | null;
-
-const TABLE_LOG_NAMES: Record<NonNullable<TableOverlayState>["kind"], string> = {
-  training: "training_data",
-  predictions: "training_predictions",
-};
 
 type SurfaceProps = {
   children: ReactNode;
@@ -539,7 +534,7 @@ function TrainingOutputsTable({
   rows: PredictionTableRow[];
   features: string[];
 }) {
-  const { sortConfig, sortBy: updateSort } = useLoggedSort("program_answers");
+  const [sortConfig, setSortConfig] = useState<SortConfig>(null);
 
   const sortedRows = useMemo(() => {
     if (!sortConfig) {
@@ -556,6 +551,20 @@ function TrainingOutputsTable({
       return sortConfig.direction === "ascending" ? comparison : -comparison;
     });
   }, [rows, sortConfig]);
+
+  const updateSort = (column: string) => {
+    logSort("program_answers", column, sortConfig);
+    setSortConfig((currentSort) => {
+      if (currentSort?.column !== column) {
+        return { column, direction: "ascending" };
+      }
+
+      return {
+        column,
+        direction: currentSort.direction === "ascending" ? "descending" : "ascending",
+      };
+    });
+  };
 
   return (
     <section
@@ -767,20 +776,6 @@ function ModellingPageContent() {
 
       return currentStep;
     });
-  };
-
-  // Logged as "table_opened:<table>" and "table_closed:<table>", with the
-  // same table names as the sort entries made in between.
-  const openTable = (overlay: NonNullable<TableOverlayState>) => {
-    logAction(`table_opened:${TABLE_LOG_NAMES[overlay.kind]}`);
-    setTableOverlay(overlay);
-  };
-  const closeTable = () => {
-    if (tableOverlay) {
-      logAction(`table_closed:${TABLE_LOG_NAMES[tableOverlay.kind]}`);
-    }
-
-    setTableOverlay(null);
   };
 
   const trainModel = async () => {
@@ -1055,7 +1050,12 @@ function ModellingPageContent() {
                   displayFeatures={trainingDataFeatures}
                   modelInput={modelInput}
                   onInspectTable={
-                    showTables ? () => openTable({ kind: "training", dataFile: modelInput.data }) : undefined
+                    showTables
+                      ? () => {
+                          logAction("table_opened:training_data");
+                          setTableOverlay({ kind: "training", dataFile: modelInput.data });
+                        }
+                      : undefined
                   }
                   tutorialHint={showOutputs ? PREPARED_DATA_TRAINING_CARD_HINT : TRAINING_CARD_HINT}
                   tutorialStep={tutorialStep}
@@ -1096,9 +1096,9 @@ function ModellingPageContent() {
                         !showTables || showOutputs
                           ? undefined
                           : trainingResult.predictionRows?.length
-                          ? () => openTable({ kind: "predictions", modelInput, rows: trainingResult.predictionRows })
+                          ? () => setTableOverlay({ kind: "predictions", modelInput, rows: trainingResult.predictionRows })
                           : condition === "BB"
-                          ? () => openTable({ kind: "predictions", modelInput })
+                          ? () => setTableOverlay({ kind: "predictions", modelInput })
                           : undefined
                       }
                       tutorialStep={tutorialStep}
@@ -1147,13 +1147,16 @@ function ModellingPageContent() {
         tableOverlay.kind === "training" ? (
           <TrainingTableOverlay
             dataFile={tableOverlay.dataFile}
-            onClose={closeTable}
+            onClose={() => {
+              logAction("table_closed:training_data");
+              setTableOverlay(null);
+            }}
           />
         ) : (
           <PredictionTrainingTableOverlay
             modelInput={tableOverlay.modelInput}
             rows={tableOverlay.rows}
-            onClose={closeTable}
+            onClose={() => setTableOverlay(null)}
           />
         )
       )}

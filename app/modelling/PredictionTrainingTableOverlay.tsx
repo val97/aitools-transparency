@@ -2,12 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@heroui/react";
-import { DataTable } from "@/app/components";
+import { DataTable, type SortConfig } from "@/app/components";
 import { readDinoLabels } from "@/app/lib/dinoLabels";
 import { type ModelInput } from "./modelInputs";
 import { type ModelTrainingResult } from "./trainingState";
 import { compareCellValues, computeTrainingAccuracy, loadLabelledTrainingRows, type PredictionTableRow } from "./tableRows";
-import { useLoggedSort } from "@/app/lib/tableSort";
 
 const LABEL_COLUMN = "régime_alimentaire";
 const PREDICTION_COLUMN = "régime_alimentaire_prédit";
@@ -99,7 +98,7 @@ export function PredictionTrainingTableOverlay({
 }) {
   const [fetchedRows, setFetchedRows] = useState<PredictionTableRow[]>([]);
   const [fetchedRowsKey, setFetchedRowsKey] = useState<string | null>(null);
-  const { sortConfig, sortBy: updateSort, resetSort } = useLoggedSort("training_predictions");
+  const [sortConfig, setSortConfig] = useState<SortConfig>(null);
   const [fetchErrorMessage, setFetchErrorMessage] = useState<string | null>(null);
   const [changedCells, setChangedCells] = useState<Set<string>>(new Set());
   const visibleChangedCells = modelInput ? changedCells : EMPTY_CHANGED_CELLS;
@@ -199,6 +198,19 @@ export function PredictionTrainingTableOverlay({
     });
   }, [rows, sortConfig]);
 
+  const updateSort = (column: string) => {
+    setSortConfig((currentSort) => {
+      if (currentSort?.column !== column) {
+        return { column, direction: "ascending" };
+      }
+
+      return {
+        column,
+        direction: currentSort.direction === "ascending" ? "descending" : "ascending",
+      };
+    });
+  };
+
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/45 px-[32px] py-[32px] backdrop-blur-[2px]">
       <section
@@ -222,7 +234,7 @@ export function PredictionTrainingTableOverlay({
             <Button
               className="rounded-full border border-[#c9c9cf] bg-white px-[14px] py-[8px] text-[14px] font-medium text-[#27272a] transition hover:border-[#71717a] disabled:cursor-not-allowed disabled:opacity-45"
               isDisabled={!sortConfig}
-              onPress={resetSort}
+              onPress={() => setSortConfig(null)}
             >
               Réinitialiser le tri
             </Button>

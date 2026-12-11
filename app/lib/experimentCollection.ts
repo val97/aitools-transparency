@@ -223,6 +223,14 @@ export function logAction(name: string, { skipRepeat = false } = {}) {
   appendTimeLog("action", name);
 }
 
+// A column sorted in a C4-C7 table: "sort:<table>:<column>:ascending|descending".
+// Called before the table updates its sort, with the sort it has now.
+export function logSort(table: string, column: string, currentSort: { column: string; direction: string } | null) {
+  const direction = currentSort?.column === column && currentSort.direction === "ascending" ? "descending" : "ascending";
+
+  logAction(`sort:${table}:${column}:${direction}`);
+}
+
 export function markCollectionStepStart(step: "DL" | "FS" | "Model" | "Eval") {
   const key = `${step}StartTime` as keyof ExperimentCollection;
 

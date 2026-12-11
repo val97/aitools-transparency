@@ -3,14 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@heroui/react";
-import { ActivityInstructionsButton, DataTable } from "@/app/components";
-import { saveFeatureSelectionEnd } from "@/app/lib/experimentCollection";
+import { ActivityInstructionsButton, DataTable, type SortConfig } from "@/app/components";
+import { logSort, saveFeatureSelectionEnd } from "@/app/lib/experimentCollection";
 import { type DataExposure } from "@/app/lib/experimentCondition";
 import { writeSelectedFeatures } from "@/app/lib/featureSelectionState";
 import { PREPARED_FEATURES, PREPARED_FEATURES_REASON } from "@/app/lib/fixedData";
 import { PAGE_BACKGROUND_CLASS } from "@/app/lib/uiStyle";
 import { compareCellValues, loadLabelledTrainingRows, type TrainingTableRow } from "@/app/modelling/tableRows";
-import { useLoggedSort } from "@/app/lib/tableSort";
 
 const LABEL_COLUMN = "régime_alimentaire";
 const TABLE_HEADERS = ["nom", LABEL_COLUMN, ...PREPARED_FEATURES];
@@ -26,7 +25,7 @@ type PreparedDataProps = {
 export default function PreparedData({ exposure, onShowInstructions }: PreparedDataProps) {
   const router = useRouter();
   const [rows, setRows] = useState<TrainingTableRow[]>([]);
-  const { sortConfig, sortBy: updateSort } = useLoggedSort("data_preparation");
+  const [sortConfig, setSortConfig] = useState<SortConfig>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const isExposed = exposure === "exposed";
 
@@ -65,6 +64,20 @@ export default function PreparedData({ exposure, onShowInstructions }: PreparedD
       return sortConfig.direction === "ascending" ? comparison : -comparison;
     });
   }, [rows, sortConfig]);
+
+  const updateSort = (column: string) => {
+    logSort("data_preparation", column, sortConfig);
+    setSortConfig((currentSort) => {
+      if (currentSort?.column !== column) {
+        return { column, direction: "ascending" };
+      }
+
+      return {
+        column,
+        direction: currentSort.direction === "ascending" ? "descending" : "ascending",
+      };
+    });
+  };
 
   const goToNextStep = () => {
     writeSelectedFeatures(PREPARED_FEATURES);

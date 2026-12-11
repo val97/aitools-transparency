@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { OpenTabsBeacon } from "./components/OpenTabs";
 
 
 const geistSans = Geist({
@@ -31,7 +30,6 @@ export default function RootLayout({
         suppressHydrationWarning
       >
         {children}
-        <OpenTabsBeacon />
       </body>
     </html>
   );

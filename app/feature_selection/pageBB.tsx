@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type Key } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Button, ListBox, Select } from "@heroui/react";
-import { ActivityInstructionsButton, DataTable } from "@/app/components";
+import { ActivityInstructionsButton, DataTable, type SortConfig } from "@/app/components";
 import {
   PeriodHeaderHint,
   ResetSortHint,
@@ -12,7 +12,6 @@ import {
 } from "@/app/components/FeatureSelectionHints";
 import { readDinoLabels } from "@/app/lib/dinoLabels";
 import { saveFeatureSelectionEnd, saveFeatureTypeAttempt } from "@/app/lib/experimentCollection";
-import { useLoggedSort } from "@/app/lib/tableSort";
 
 type TableRow = Record<string, string>;
 type FeatureType = "Numérique" | "Booléen" | "Catégorique";
@@ -136,7 +135,7 @@ export default function FeatureSelectionBlackBox({
   const [finalAnswer, setFinalAnswer] = useState("");
   const [finalQuestionAttempts, setFinalQuestionAttempts] = useState(0);
   const [finalQuestionError, setFinalQuestionError] = useState<string | null>(null);
-  const { sortConfig, sortBy: updateSort, resetSort } = useLoggedSort("feature_selection");
+  const [sortConfig, setSortConfig] = useState<SortConfig>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -252,6 +251,19 @@ export default function FeatureSelectionBlackBox({
     const nextAttempts = finalQuestionAttempts + 1;
     setFinalQuestionAttempts(nextAttempts);
     setFinalQuestionError(nextAttempts >= 3 ? FINAL_QUESTION_HINT : "Réponse incorrecte. Essaie encore.");
+  };
+
+  const updateSort = (column: string) => {
+    setSortConfig((currentSort) => {
+      if (currentSort?.column !== column) {
+        return { column, direction: "ascending" };
+      }
+
+      return {
+        column,
+        direction: currentSort.direction === "ascending" ? "descending" : "ascending",
+      };
+    });
   };
 
   return (
@@ -379,7 +391,7 @@ export default function FeatureSelectionBlackBox({
                 type="button"
                 className="rounded-full border border-[#c9c9cf] bg-white px-[14px] py-[8px] text-[14px] font-medium text-[#27272a] transition hover:border-[#71717a] disabled:cursor-not-allowed disabled:opacity-45"
                 disabled={!sortConfig}
-                onClick={resetSort}
+                onClick={() => setSortConfig(null)}
               >
                 Réinitialiser le tri
               </button>

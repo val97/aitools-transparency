@@ -11,7 +11,6 @@ import { loadCsvTable } from "@/app/modelling/tableRows";
 import { buildGreedyGiniTree, predictRowWithWhiteBoxTree } from "@/app/modelling/whiteBoxTree";
 import { describeCondition } from "./ConditionPicker";
 import { ALL_KEYS, DEVELOPER_KEYS, type IdentificationGroup, KEYS_TO_COND_AND_GROUP } from "./key";
-import { findOtherTabs } from "./OpenTabs";
 
 // "Vérification" tab of the start page, to run on each computer before a
 // session. None of the checks reads participant data.
@@ -181,21 +180,11 @@ async function programChecks(): Promise<Check[]> {
   }
 }
 
-async function browserChecks(): Promise<Check[]> {
-  const otherTabs = await findOtherTabs();
+function browserChecks(): Check[] {
   const { innerWidth: width, innerHeight: height } = window;
   const hasLeftovers = storedSessionKeys().length > 0;
 
   return [
-    otherTabs.length === 0
-      ? { label: "Onglets", status: "ok", detail: "Aucun autre onglet de l'application n'est ouvert dans ce navigateur." }
-      : {
-          label: "Onglets",
-          status: "warn",
-          detail: `Autres onglets de l'application ouverts (${otherTabs
-            .map((path) => (path === "/" ? "page d'accueil" : path))
-            .join(", ")}) : fermez-les, ils écrivent dans les mêmes données que le groupe.`,
-        },
     width >= MIN_WINDOW.width && height >= MIN_WINDOW.height
       ? { label: "Taille de la fenêtre", status: "ok", detail: `${width} × ${height} pixels.` }
       : {
@@ -250,9 +239,9 @@ export function PreSessionCheck() {
   useEffect(() => {
     let isActive = true;
 
-    Promise.all([serverChecks(), programChecks(), browserChecks()]).then((groups) => {
+    Promise.all([serverChecks(), programChecks()]).then((groups) => {
       if (isActive) {
-        setResult({ run, checks: groups.flat() });
+        setResult({ run, checks: [...groups.flat(), ...browserChecks()] });
       }
     });
 

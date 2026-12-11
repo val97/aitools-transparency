@@ -4,11 +4,12 @@ import Image from "next/image";
 import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ActivityInstructionsOverlay, GiniInstructionsContent } from "@/app/components";
 import { DietTag } from "@/app/components/DietTag";
-import { CLICKABLE_CARD_CLASS, RIGHT_COLOR, SELECTED_CARD_CLASS, STATIC_CARD_CLASS, WRONG_COLOR } from "@/app/lib/uiStyle";
+import { ShapeRow, type Shape } from "@/app/components/StepVisuals";
+import { CLICKABLE_CARD_CLASS, DIET_COLORS, RIGHT_COLOR, SELECTED_CARD_CLASS, STATIC_CARD_CLASS, WRONG_COLOR } from "@/app/lib/uiStyle";
 import { dinoPictureSrc } from "@/app/lib/dinoPictures";
 import { logAction, type TrainedTreeNode } from "@/app/lib/experimentCollection";
 import { type PredictionTableRow, type TrainingTableRow } from "./tableRows";
-import { type WhiteBoxGiniResult, type WhiteBoxTreeNode } from "./trainingState";
+import { type WhiteBoxGiniResult, type WhiteBoxNodeCounts, type WhiteBoxTreeNode } from "./trainingState";
 import { whiteBoxPathForRow } from "./whiteBoxTree";
 
 export type ModelRevealStage = "rules" | "gini";
@@ -26,7 +27,7 @@ function featuresUsedByTree(nodes: WhiteBoxTreeNode[]) {
     .filter((feature, index, all) => feature && all.indexOf(feature) === index);
 }
 
-function StepLabel({ number, children }: { number: number; children: ReactNode }) {
+export function StepLabel({ number, children }: { number: number; children: ReactNode }) {
   return (
     <p className="flex items-start gap-[8px] text-[14px] font-semibold leading-[1.4] text-[#18181b]">
       <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-[#006fee] text-[12px] text-white">
@@ -160,32 +161,73 @@ export function collectionTreeFromWhiteBoxNodes(nodes: WhiteBoxTreeNode[]): Trai
   return visitNode(rootNode);
 }
 
-function NodeCounts({ node }: { node: WhiteBoxTreeNode }) {
+function NodeCounts({ node, size = "md" }: { node: WhiteBoxTreeNode; size?: "md" | "sm" }) {
   return (
     <div className="grid w-full grid-cols-2 gap-[6px]">
-      <DietTag diet="carnivore" block>Carnivores : {node.counts?.carnivores ?? 0}</DietTag>
-      <DietTag diet="herbivore" block>Herbivores : {node.counts?.herbivores ?? 0}</DietTag>
+      <DietTag diet="carnivore" size={size} block>Carnivores : {node.counts?.carnivores ?? 0}</DietTag>
+      <DietTag diet="herbivore" size={size} block>Herbivores : {node.counts?.herbivores ?? 0}</DietTag>
     </div>
   );
 }
 
-function GiniList({ node }: { node: WhiteBoxTreeNode }) {
-  const candidates = node.candidateSplits ?? (node.selectedSplit ? [node.selectedSplit] : []);
+function groupShapes(counts: WhiteBoxNodeCounts | undefined): Shape[] {
+  return [
+    ...Array.from({ length: counts?.carnivores ?? 0 }, () => "c" as const),
+    ...Array.from({ length: counts?.herbivores ?? 0 }, () => "h" as const),
+  ];
+}
+
+function formatGini(value: number) {
+  return value.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+// Gini page: every question that was possible at this point of the tree, with
+// the two groups it makes and its Gini impurity. Listed in the order of the
+// features, not sorted by Gini, and the one in the tree is only marked: the
+// page shows the calculations but does not say how the question was chosen.
+function CandidateQuestions({ node, features }: { node: WhiteBoxTreeNode; features: string[] }) {
+  const rank = (feature: string) => (features.includes(feature) ? features.indexOf(feature) : features.length);
+  const candidates = [...(node.candidateSplits ?? (node.selectedSplit ? [node.selectedSplit] : []))].sort(
+    (first, second) => rank(first.feature) - rank(second.feature),
+  );
 
   return (
-    <ul className="flex flex-col gap-[4px] rounded-[16px] bg-[#f5f5f5] p-[8px]">
+    <ul className="flex flex-col gap-[6px]">
       {candidates.map((split) => {
-        const isChosen = split.feature === node.selectedSplit?.feature;
+        const isAsked = split.feature === node.selectedSplit?.feature;
 
         return (
           <li
             key={split.feature}
-            className={`rounded-[12px] px-[10px] py-[6px] text-[14px] leading-[1.4] ${
-              isChosen ? "bg-white font-semibold text-[#006fee]" : "text-[#52525b]"
+            className={`flex flex-col gap-[4px] rounded-[12px] border px-[10px] py-[8px] ${
+              isAsked ? "border-[#006fee] bg-[#f3f8ff]" : "border-[#e4e4e7] bg-white"
             }`}
           >
-            {split.feature}: impureté de Gini = {split.gini.toFixed(2)}
-            {isChosen && " ← la plus basse, choisie"}
+            <div className="flex items-baseline justify-between gap-[8px]">
+              <span className="text-[14px] font-semibold leading-[1.3] text-[#18181b]">{displayQuestion(split)}</span>
+              <span className="shrink-0 text-[13px] text-[#52525b]">
+                Gini <strong className="text-[#18181b]">{formatGini(split.gini)}</strong>
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-[8px]">
+              {(["yes", "no"] as const).map((branch) => {
+                const shapes = groupShapes(split[branch]);
+
+                return (
+                  <div key={branch} className="flex items-start gap-[6px]">
+                    <span className="w-[26px] shrink-0 pt-[1px] text-[11px] font-semibold uppercase text-[#71717a]">
+                      {branch === "yes" ? "oui" : "non"}
+                    </span>
+                    {shapes.length > 0 ? (
+                      <ShapeRow shapes={shapes} size="sm" className="py-[1px]" />
+                    ) : (
+                      <span className="text-[12px] text-[#a1a1aa]">aucun</span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            {isAsked && <span className="text-[12px] font-semibold text-[#006fee]">← question posée par le programme</span>}
           </li>
         );
       })}
@@ -531,8 +573,7 @@ function GuessComparison({
           {hasRightMostImportant ? "✓ Pareil" : "✗ Différent"}
         </p>
         <p className="text-[12px] leading-[1.4] text-[#52525b]">
-          C&apos;est la première question de l&apos;arbre (★) : tous les dinosaures y passent, et c&apos;est
-          elle qui sépare le mieux les carnivores des herbivores.
+          C&apos;est la première question de l&apos;arbre (★) : tous les dinosaures y passent.
         </p>
       </div>
     </aside>
@@ -541,13 +582,15 @@ function GuessComparison({
 
 // Rules page, step 2 (right column): every training dinosaur as a picture
 // card; picking one lights up its path in the tree. A hint pulses until a second one is tried.
-function DinoPicker({
+// C4 and C7 get the same column next to the closed program (ClosedProgramAnswers).
+export function DinoPicker({
   rows,
   features,
   selectedIndex,
   prediction,
   showsHint,
   onPick,
+  label = "Cliquez sur un dinosaure : son chemin s'affiche en bleu dans l'arbre.",
 }: {
   rows: PredictionTableRow[];
   features: string[];
@@ -555,12 +598,13 @@ function DinoPicker({
   prediction?: string;
   showsHint: boolean;
   onPick: (index: number) => void;
+  label?: string;
 }) {
   const selectedRow = rows[selectedIndex];
 
   return (
     <aside className="flex w-[230px] shrink-0 flex-col gap-[8px] overflow-auto rounded-[20px] bg-white p-[12px] shadow-[0_2px_8px_rgba(0,0,0,0.06),0_14px_28px_rgba(0,0,0,0.08)]">
-      <StepLabel number={2}>Cliquez sur un dinosaure : son chemin s&apos;affiche en bleu dans l&apos;arbre.</StepLabel>
+      <StepLabel number={2}>{label}</StepLabel>
       {showsHint && (
         <span className="animate-pulse self-start rounded-[6px] bg-[#006fee] px-[10px] py-[2px] text-[12px] font-semibold text-white">
           Essayez-en plusieurs
@@ -608,7 +652,7 @@ function DinoPicker({
   );
 }
 
-const PANEL_CLASS_NAME = "flex w-[340px] shrink-0 flex-col gap-[14px] rounded-[20px] bg-white p-[20px] shadow-[0_2px_8px_rgba(0,0,0,0.06),0_14px_28px_rgba(0,0,0,0.08)]";
+const PANEL_CLASS_NAME = "flex w-[340px] shrink-0 flex-col gap-[10px] rounded-[20px] bg-white p-[20px] shadow-[0_2px_8px_rgba(0,0,0,0.06),0_14px_28px_rgba(0,0,0,0.08)]";
 
 // C5, pages 2 and 3 of the model phase. "rules": the tree's questions and
 // each training dinosaur's path, next to what the student guessed. "gini":
@@ -699,7 +743,6 @@ export function ModelReveal({
 
     return tags;
   }, [nodes, rootNode, seenQuestionIds, stage, studentGuess.features]);
-  const questionCount = nodes.filter((node) => node.selectedSplit && node.leftId && node.rightId).length;
   const selectNode = (nodeId: string) => {
     const node = nodesById.get(nodeId);
 
@@ -771,42 +814,39 @@ export function ModelReveal({
     <div className="flex min-h-0 w-full flex-1 gap-[20px]">
       {tree}
       <aside className={`${PANEL_CLASS_NAME} overflow-auto`}>
-        <StepLabel number={1}>Cliquez sur les questions de l&apos;arbre (cadres bleus) pour voir les calculs.</StepLabel>
-        <p className="text-[13px] font-medium text-[#52525b]">
-          Questions consultées : {seenQuestionIds.size}/{questionCount}
-        </p>
+        <StepLabel number={1}>Cliquez sur une question de l&apos;arbre (cadre bleu).</StepLabel>
         {selectedNode && (
           <>
-            <p className="rounded-[12px] bg-[#f5f5f5] px-[12px] py-[8px] text-[16px] font-semibold leading-[1.4] text-[#18181b]">
+            <p className="rounded-[12px] bg-[#f5f5f5] px-[12px] py-[6px] text-[15px] font-semibold leading-[1.35] text-[#18181b]">
               {hasQuestion && selectedNode.selectedSplit
                 ? displayQuestion(selectedNode.selectedSplit)
                 : `Le programme répond : ${selectedNode.counts?.majority === "carnivore" ? "Carnivore" : "Herbivore"}`}
             </p>
             <div className="flex flex-col gap-[6px]">
-              <StepLabel number={2}>Les dinosaures d&apos;entraînement arrivés ici :</StepLabel>
-              <NodeCounts node={selectedNode} />
+              <StepLabel number={2}>Dinosaures d&apos;entraînement arrivés ici :</StepLabel>
+              <NodeCounts node={selectedNode} size="sm" />
             </div>
             {hasQuestion && selectedNode.selectedSplit ? (
               <div className="flex flex-col gap-[6px]">
-                <StepLabel number={3}>Pendant l&apos;entraînement, chaque question possible a été essayée et son impureté de Gini calculée :</StepLabel>
-                <GiniList node={selectedNode} />
-                <p className="text-[13px] leading-[1.4] text-[#52525b]">
-                  Plus le nombre est petit, mieux la question sépare les carnivores des herbivores. C&apos;est donc
-                  «&nbsp;{selectedNode.selectedSplit.feature}&nbsp;» qui a été choisie.
+                <StepLabel number={3}>Les questions possibles ici :</StepLabel>
+                <CandidateQuestions node={selectedNode} features={features} />
+                <p className="flex flex-wrap items-center gap-[12px] text-[12px] text-[#52525b]">
+                  <span className="flex items-center gap-[5px]">
+                    <span className="size-[10px] rounded-full" style={{ backgroundColor: DIET_COLORS.carnivore.solid }} /> carnivore
+                  </span>
+                  <span className="flex items-center gap-[5px]">
+                    <span className="size-[10px] rounded-[2px]" style={{ backgroundColor: DIET_COLORS.herbivore.solid }} /> herbivore
+                  </span>
                 </p>
               </div>
             ) : (
-              <p className="text-[14px] leading-[1.4] text-[#52525b]">
-                {selectedNode.counts?.isPure
-                  ? "Tous les dinosaures ici ont le même régime : l'arbre s'arrête là, et le programme répond ce régime."
-                  : "Aucune question ne sépare plus ces dinosaures : l'arbre s'arrête là, et le programme répond le régime le plus fréquent."}
-              </p>
+              <p className="text-[14px] leading-[1.4] text-[#52525b]">Pas de question ici : le programme donne sa réponse.</p>
             )}
           </>
         )}
         <button
           type="button"
-          className="mt-auto min-h-[36px] rounded-full border border-[#dedee0] bg-white px-[14px] text-[14px] font-medium text-[#18181b] hover:bg-[#f5f5f5]"
+          className="mt-auto self-start text-[13px] font-medium text-[#006fee] underline underline-offset-4 hover:text-[#0059c9]"
           onClick={() => setIsGiniHelpOpen(true)}
         >
           Qu&apos;est-ce que l&apos;impureté de Gini ?
@@ -814,7 +854,7 @@ export function ModelReveal({
       </aside>
 
       {isGiniHelpOpen && (
-        <ActivityInstructionsOverlay title="Comment les questions ont été choisies" onClose={() => setIsGiniHelpOpen(false)}>
+        <ActivityInstructionsOverlay title="L'impureté de Gini" onClose={() => setIsGiniHelpOpen(false)}>
           <GiniInstructionsContent />
         </ActivityInstructionsOverlay>
       )}

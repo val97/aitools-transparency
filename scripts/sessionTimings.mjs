@@ -18,6 +18,7 @@ export const SCREEN_ORDER = [
   "data_preparation",
   "model_training",
   "model_guess",
+  "model_answers",
   "model_tree",
   "model_gini",
   "evaluation",

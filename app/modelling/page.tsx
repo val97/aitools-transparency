@@ -40,6 +40,7 @@ import {
   useResolvedModelInput,
   type ModelInput,
 } from "./modelInputs";
+import { ClosedProgramAnswers } from "./ClosedProgramAnswers";
 import { collectionTreeFromWhiteBoxNodes, type FeatureGuess, ModelReveal, type ModelRevealStage } from "./ModelReveal";
 import { countPredictions, fitBlackBoxModel, PredictionTrainingTableOverlay } from "./PredictionTrainingTableOverlay";
 import { buildGreedyGiniTree, buildWhiteBoxPredictionRows } from "./whiteBoxTree";
@@ -108,8 +109,16 @@ const MODEL_REVEAL_PAGES: Record<ModelRevealStage, { step: string; title: string
   gini: {
     step: "Partie 3 sur 3",
     title: "Pourquoi ces questions ?",
-    text: "Pendant l'entraînement, l'arbre a été construit une question à la fois. À chaque fois, toutes les caractéristiques ont été essayées et celle qui sépare le mieux les carnivores des herbivores a été gardée. Suivez les étapes à droite pour voir les calculs.",
+    // The calculations only: the page does not say how the questions were chosen.
+    text: "Pendant l'entraînement, plusieurs questions étaient possibles à chaque endroit de l'arbre. Cliquez sur une question de l'arbre : à droite, vous voyez les questions possibles à cet endroit, les deux groupes de dinosaures que chacune fait, et leur impureté de Gini.",
   },
+};
+
+// C4 and C7: the page that matches C5/C6's tree page, program still closed.
+const CLOSED_ANSWERS_PAGE = {
+  step: "Partie 2 sur 2",
+  title: "Les réponses du programme, une par une",
+  text: "Le programme reste fermé. Cliquez sur les dinosaures à droite : chacun passe dans le programme, et vous voyez sa réponse.",
 };
 
 function TutorialBackdrop({ onDismiss }: { onDismiss: () => void }) {
@@ -643,14 +652,20 @@ function ModellingPageContent() {
   const [blackBoxTrainingError, setBlackBoxTrainingError] = useState<string | null>(null);
   const [tutorialStep, setTutorialStep] = useState<ModellingTutorialStep>(null);
   const [hasStartedTutorial, setHasStartedTutorial] = useState(false);
-  const [modelPage, setModelPage] = useState<"guess" | ModelRevealStage>("guess");
+  const [modelPage, setModelPage] = useState<"guess" | ModelRevealStage | "answers">("guess");
   const [hasOpenedModel, setHasOpenedModel] = useState(false);
+  // C4/C7: the guess is locked once they move on, like C5/C6 once the model is opened.
+  const [hasOpenedAnswers, setHasOpenedAnswers] = useState(false);
   // C5/C6 Gini page: "Suite" waits until a second question has been opened.
   const [hasOpenedOtherQuestion, setHasOpenedOtherQuestion] = useState(false);
+  // C4/C7 answers page: "Suite" waits until a second dinosaur has been picked.
+  const [hasPickedOtherDino, setHasPickedOtherDino] = useState(false);
   const [isOutputsPageOpen, setIsOutputsPageOpen] = useState(false);
   const showOutputs = showsTrainingOutputs(experimentCondition);
   const showTables = showsTrainingDataTables(experimentCondition);
   const revealsModel = revealsModelAfterPredicting(experimentCondition);
+  // C4/C7 get one page with the program still closed, matching C5/C6's extra pages.
+  const showsClosedAnswers = showOutputs && !revealsModel;
 
   useEffect(() => {
     markCollectionStepStart("Model");
@@ -661,9 +676,11 @@ function ModellingPageContent() {
       ? "model_tree"
       : modelPage === "gini"
         ? "model_gini"
-        : showOutputs && isOutputsPageOpen
-          ? "model_guess"
-          : "model_training";
+        : modelPage === "answers"
+          ? "model_answers"
+          : showOutputs && isOutputsPageOpen
+            ? "model_guess"
+            : "model_training";
 
   useEffect(() => {
     if (resolvedCondition) {
@@ -806,10 +823,18 @@ function ModellingPageContent() {
     setHasOpenedModel(true);
     setModelPage("rules");
   };
+  const openAnswers = () => {
+    setHasOpenedAnswers(true);
+    setModelPage("answers");
+  };
   const canGoToEvaluation =
     isTrained &&
     (condition !== "BB" || isBlackBoxReflectionComplete) &&
-    (!revealsModel || (modelPage === "gini" && hasOpenedOtherQuestion));
+    (revealsModel
+      ? modelPage === "gini" && hasOpenedOtherQuestion
+      : showsClosedAnswers
+        ? modelPage === "answers" && hasPickedOtherDino
+        : true);
   const goToEvaluation = () => {
     saveModelEnd(
       condition !== "BB"
@@ -851,7 +876,7 @@ function ModellingPageContent() {
         <ActivityInstructionsButton onPress={openInstructions} />
         <Surface className="relative flex h-full w-full max-w-[1351px] flex-col gap-[16px] p-[32px]">
           <div className="w-full text-black">
-            {revealsModel && <p className="text-[14px] font-medium text-[#52525b]">Partie 1 sur 3</p>}
+            <p className="text-[14px] font-medium text-[#52525b]">{revealsModel ? "Partie 1 sur 3" : "Partie 1 sur 2"}</p>
             <h1 className="text-[24px] font-bold leading-[1.34]">Comment le programme décide-t-il ? Votre estimation</h1>
             <p className="mt-[6px] w-full text-[16px] leading-[1.5]">{FEATURE_GUESS_PROMPT}</p>
           </div>
@@ -861,7 +886,7 @@ function ModellingPageContent() {
               <FeatureGuessForm
                 features={modelInput.features}
                 guess={featureGuess}
-                isLocked={hasOpenedModel}
+                isLocked={hasOpenedModel || hasOpenedAnswers}
                 onChange={setFeatureGuess}
               />
             </section>
@@ -884,8 +909,8 @@ function ModellingPageContent() {
             ) : (
               <Button
                 className="min-h-[40px] rounded-[22px] bg-[#006fee] px-[18px] text-[15px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-45"
-                isDisabled={!canGoToEvaluation}
-                onPress={goToEvaluation}
+                isDisabled={!isBlackBoxReflectionComplete}
+                onPress={openAnswers}
               >
                 Suite
               </Button>
@@ -897,7 +922,53 @@ function ModellingPageContent() {
     );
   }
 
-  if (modelPage !== "guess" && revealedTree && trainingResult?.predictionRows) {
+  if (modelPage === "answers" && trainingResult?.predictionRows) {
+    return (
+      <div
+        className={`relative flex h-dvh w-full items-center justify-center overflow-hidden p-[40px] text-[#18181b] ${PAGE_BACKGROUND_CLASS}`}
+      >
+        <ActivityInstructionsButton onPress={openInstructions} />
+        <Surface className="relative flex h-full w-full max-w-[1351px] flex-col gap-[16px] p-[32px]">
+          <div className="w-full text-black">
+            <p className="text-[14px] font-medium text-[#52525b]">{CLOSED_ANSWERS_PAGE.step}</p>
+            <h1 className="text-[24px] font-bold leading-[1.34]">{CLOSED_ANSWERS_PAGE.title}</h1>
+            <p className="mt-[6px] w-full text-[16px] leading-[1.5]">{CLOSED_ANSWERS_PAGE.text}</p>
+          </div>
+          <ClosedProgramAnswers
+            rows={trainingResult.predictionRows}
+            features={modelInput.features}
+            studentGuess={featureGuess}
+            onOtherDinoPicked={() => setHasPickedOtherDino(true)}
+          />
+          <div className="flex justify-between">
+            <Button
+              className="min-h-[40px] rounded-[22px] border border-[#dedee0] bg-white px-[18px] text-[15px] font-medium text-[#18181b]"
+              onPress={() => setModelPage("guess")}
+            >
+              Retour
+            </Button>
+            <div className="flex items-center gap-[12px]">
+              {!hasPickedOtherDino && (
+                <p className="text-[14px] font-medium text-[#52525b]">
+                  Cliquez sur un autre dinosaure pour continuer.
+                </p>
+              )}
+              <Button
+                className="min-h-[40px] rounded-[22px] bg-[#006fee] px-[18px] text-[15px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-45"
+                isDisabled={!canGoToEvaluation}
+                onPress={goToEvaluation}
+              >
+                Suite
+              </Button>
+            </div>
+          </div>
+        </Surface>
+        {instructionsOverlay}
+      </div>
+    );
+  }
+
+  if ((modelPage === "rules" || modelPage === "gini") && revealedTree && trainingResult?.predictionRows) {
     const pageText = MODEL_REVEAL_PAGES[modelPage];
 
     return (

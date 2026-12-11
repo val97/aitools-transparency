@@ -4,7 +4,7 @@
 
 ## `adult-version` branch: the version for adults new to AI
 
-This branch is `trial-run-black-box` with the fixes from the 12 November trial and a plainer tone, for adults who are not fluent in AI. The flow, the conditions, the model and the keys are unchanged. Besides wording and look, it adds a study mode, a pre-session check, a clean start for each group, more complete logs, and pauses for the paper sheets with prediction questions (see **Running a session** and **What the session data logs** below). The start page tab for groups is now called **Participants**.
+This branch is `trial-run-black-box` with the fixes from the 12 November trial and a plainer tone, for adults who are not fluent in AI. The flow, the conditions, the model and the keys are unchanged. Besides wording and look, it adds a study mode, a pre-session check, a clean start for each group, more complete logs, pauses for the paper sheets with prediction questions, a page that gives C4 and C7 the same length as C5 and C6, and a Gini page that shows the calculations without stating the rule (see **Running a session**, **What the session data logs** and **Fairness between conditions** below). The start page tab for groups is now called **Participants**.
 
 **Running a session**
 
@@ -28,10 +28,16 @@ On top of the screens and clicks listed in [Time per screen](#time-per-screen-tr
 | `guess_ticked:<feature>`, `guess_unticked:<feature>`, `guess_most_important:<feature>` | Each change to the feature guess (C4 to C7) |
 | `sheet_mid:dinosaurs_shown`, `sheet_post:dinosaurs_shown` | « Afficher les dinosaures » on a sheet pause: the sheet has reached the prediction questions |
 | `sheet_mid:unlocked`, `sheet_post:unlocked` | The researcher typed the code to leave the pause |
+| `answers_dino:<nom>` | A dinosaur picked on the C4/C7 answers page (the counterpart of `tree_dino:<nom>`) |
 
-Two screens are new: `sheet_mid` (after `run1_cards`, before `run1_transition`) and `sheet_post` (after `eval_accuracy`). `end` is now logged when the last pause is closed, and only then is the session added to `collections.jsonl`; the save at the end of the evaluation only updates the session's file.
+Three screens are new: `sheet_mid` (after `run1_cards`, before `run1_transition`), `model_answers` (C4 and C7, after `model_guess`) and `sheet_post` (after `eval_accuracy`). `end` is now logged when the last pause is closed, and only then is the session added to `collections.jsonl`; the save at the end of the evaluation only updates the session's file.
 
 The final guess is also saved as fields, `FeatureGuess`: `{ "features": [...], "mostImportant": "..." }` (C4 to C7). `BBModellingAnswers` keeps the same guess as text for older analyses.
+
+**Fairness between conditions**
+
+- **Same length for C4 and C7.** After their guess, C5 and C6 get two more pages (the tree, then the Gini page); C4 and C7 now get one, « Partie 2 sur 2 · Les réponses du programme, une par une » (`app/modelling/ClosedProgramAnswers.tsx`). It has the layout of C5/C6's tree page without the tree: their own guess on the left (no right or wrong), the closed program in the middle, the training dinosaurs on the right. A dinosaur clicked on the right goes through the closed program with its values, and its answer comes out, which is nothing more than the table of answers. « Suite » waits for a second dinosaur, as the Gini page waits for a second question, and the guess is locked once they move on, as in C5/C6. The Gini page has no counterpart: compare times with `model_answers` against `model_tree` + `model_gini`.
+- **The Gini page shows the calculations without stating the rule (C5, C6).** For the question clicked in the tree, the panel lists every question that was possible there, in the order of the features (not sorted by Gini), each with the two groups it makes (circles and squares, as in the explanation picture) and its Gini impurity. The question in the tree is only marked « question posée par le programme ». Participants can see which one it is, but no sentence says how it was chosen: that is removed from the page intro, the explanation box (now « L'impureté de Gini », which only says what the number measures), the panel (« ← la plus basse, choisie », « C'est donc … qui a été choisie »), the leaves (« l'arbre s'arrête là… ») and the « la plus importante » note on the tree page.
 
 **Fixes from the trial run**
 

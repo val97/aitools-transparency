@@ -47,6 +47,7 @@ const SCREEN_LABELS: Record<string, string> = {
   data_preparation: "Données",
   model_training: "Entraîn.",
   model_guess: "Devinette",
+  model_answers: "Réponses",
   model_tree: "Arbre",
   model_gini: "Gini",
   evaluation: "Éval.",

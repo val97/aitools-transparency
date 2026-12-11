@@ -186,13 +186,14 @@ export function EvaluationInstructionsContent() {
 export function GiniInstructionsContent() {
   return (
     <>
+      {/* What the number measures, not how the questions were chosen: the
+          Gini page shows the calculations and leaves that to the participants. */}
       <p>
-        Le programme est un <strong>arbre de décision</strong> : une suite de questions oui/non. Pendant
-        l&apos;entraînement, chaque question a été choisie pour séparer les dinosaures en deux groupes les
-        plus nets possible : idéalement, un groupe ne contient <strong>que des carnivores</strong> ou{" "}
-        <strong>que des herbivores</strong>. Pour comparer les questions possibles, on calcule pour
-        chacune un nombre, <strong>l&apos;impureté de Gini</strong> : plus les groupes sont mélangés, plus
-        il est élevé.
+        Le programme est un <strong>arbre de décision</strong> : une suite de questions oui/non. Une
+        question sépare les dinosaures d&apos;entraînement en deux groupes : ceux qui répondent oui et ceux
+        qui répondent non. <strong>L&apos;impureté de Gini</strong> est un nombre qui mesure à quel point ces
+        groupes sont mélangés : 0 quand chaque groupe ne contient <strong>que des carnivores</strong> ou{" "}
+        <strong>que des herbivores</strong>, et plus il y a de mélange, plus il est élevé.
       </p>
       <GiniDiagram />
     </>

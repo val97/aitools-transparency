@@ -140,16 +140,28 @@ export function EvaluationDiagram() {
   );
 }
 
-type Shape = "c" | "h";
+// Carnivores as violet circles, herbivores as ochre squares. Also used on the
+// Gini page for the two groups each possible question makes ("sm").
+export type Shape = "c" | "h";
 
-function ShapeRow({ shapes }: { shapes: Shape[] }) {
+export function ShapeRow({
+  shapes,
+  size = "md",
+  className = "justify-center px-[8px] py-[8px]",
+}: {
+  shapes: Shape[];
+  size?: "md" | "sm";
+  className?: string;
+}) {
+  const shapeSize = size === "sm" ? "size-[12px]" : "size-[16px]";
+
   return (
-    <div className="flex justify-center gap-[6px] px-[8px] py-[8px]">
+    <div className={`flex flex-wrap ${size === "sm" ? "gap-[4px]" : "gap-[6px]"} ${className}`}>
       {shapes.map((shape, index) =>
         shape === "c" ? (
-          <span key={index} className="size-[16px] rounded-full" style={{ backgroundColor: DIET_COLORS.carnivore.solid }} />
+          <span key={index} className={`${shapeSize} rounded-full`} style={{ backgroundColor: DIET_COLORS.carnivore.solid }} />
         ) : (
-          <span key={index} className="size-[16px] rounded-[3px]" style={{ backgroundColor: DIET_COLORS.herbivore.solid }} />
+          <span key={index} className={`${shapeSize} rounded-[3px]`} style={{ backgroundColor: DIET_COLORS.herbivore.solid }} />
         ),
       )}
     </div>

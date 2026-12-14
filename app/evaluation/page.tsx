@@ -778,7 +778,7 @@ export default function EvaluationPage() {
   const selectedFeatures = useMemo(() => readSelectedFeatures(), []);
   const [tableOverlay, setTableOverlay] = useState<TableOverlayState>(null);
   const [accuracyInputs, setAccuracyInputs] = useState<AccuracyInputs>(() => emptyAccuracyInputs());
-  const [accuracyAttempts, setAccuracyAttempts] = useState(0);
+  const [accuracyAttempts, setAccuracyAttempts] = useState(() => readPlace("evalAttempts") ?? 0);
   const [invalidFields, setInvalidFields] = useState<Set<string>>(new Set());
   const [verificationMessage, setVerificationMessage] = useState<string | null>(null);
   const [allCalculationsAreCorrect, setAllCalculationsAreCorrect] = useState(false);
@@ -833,7 +833,8 @@ export default function EvaluationPage() {
 
   useEffect(() => {
     setAllCalculationsAreCorrect(false);
-    setAccuracyInputs(emptyAccuracyInputs());
+    // C4 to C7: the numbers of their last check, after a reload.
+    setAccuracyInputs(readPlace("evalInputs") ?? emptyAccuracyInputs());
     setInvalidFields(new Set());
     setVerificationMessage(null);
     setPredictionRows(null);
@@ -978,7 +979,13 @@ export default function EvaluationPage() {
       return;
     }
 
-    setAccuracyAttempts((currentAttempts) => currentAttempts + 1);
+    setAccuracyAttempts(accuracyAttempts + 1);
+
+    if (isCardEvaluation) {
+      savePlace("evalAttempts", accuracyAttempts + 1);
+      savePlace("evalInputs", accuracyInputs);
+    }
+
     setIsCheckingAnswers(true);
     setVerificationMessage(null);
     setSaveErrorMessage(null);
@@ -1128,6 +1135,7 @@ export default function EvaluationPage() {
               rows={predictionRows}
               features={modelInput.features}
               treeNodes={revealsModelAfterPredicting(experimentCondition) ? trainingResult?.whiteBoxTree : undefined}
+              isPaused={isInstructionsOpen}
               startsFinished={hasTestedAllCards}
               onComplete={() => {
                 setHasTestedAllCards(true);

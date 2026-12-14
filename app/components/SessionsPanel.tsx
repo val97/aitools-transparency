@@ -43,7 +43,7 @@ const SCREEN_LABELS: Record<string, string> = {
   run1_discussion: "BN questions",
   run1_transition: "BN fin",
   mission: "Mission",
-  // Prof. Morel's greeting before step 1, then his transitions before steps
+  // Prof. Morel's greeting before step 1, then their transitions before steps
   // 2 to 4 (C4 to C7).
   mentor_greeting: "Mentor accueil",
   bridge_2: "Mentor 1→2",

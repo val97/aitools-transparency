@@ -13,9 +13,16 @@ type PlaceValues = {
   modelPage: "guess" | "gini" | "rules" | "answers";
   firstQuestion: string;
   hasSeenAllAnswers: boolean;
+  // What they are typing about the inside of the program, until they send it.
+  insideDraft: string;
   // Step 4: the page, and how many real diets are turned over.
   evalPage: "cards" | "accuracy" | "reflection";
   evalRevealed: number;
+  // Step 4: the numbers of their last check, and how many checks they made.
+  evalInputs: Record<"correct" | "wrong" | "total" | "accuracy", string>;
+  evalAttempts: number;
+  // After the session is saved: the interview, the reveal or the goodbye.
+  closing: "interview" | "reveal" | "goodbye";
 };
 
 function readAll(): Partial<PlaceValues> {
@@ -44,8 +51,12 @@ export function savePlace<Key extends keyof PlaceValues>(key: Key, value: PlaceV
     return;
   }
 
-  window.sessionStorage.setItem(
-    PLACE_STORAGE_KEY,
-    JSON.stringify({ run: readExperimentCollection().StartTime ?? "", values: { ...readAll(), [key]: value } }),
-  );
+  try {
+    window.sessionStorage.setItem(
+      PLACE_STORAGE_KEY,
+      JSON.stringify({ run: readExperimentCollection().StartTime ?? "", values: { ...readAll(), [key]: value } }),
+    );
+  } catch {
+    // Storage full or blocked: only the place after a reload is lost.
+  }
 }

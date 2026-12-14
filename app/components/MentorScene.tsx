@@ -3,14 +3,13 @@
 import { Button } from "@heroui/react";
 import { motion } from "framer-motion";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { logAction, logScreen, readExperimentCollection } from "@/app/lib/experimentCollection";
+import { logScreen, readExperimentCollection } from "@/app/lib/experimentCollection";
 import { MENTOR_ART, MENTOR_NAME, MentorCharacter, type MentorMood } from "./Mentor";
 import { ink, sceneFontClassName } from "./sceneStyle";
-import { type BridgeStep, hasSeenGuidance, markGuidanceSeen } from "./StepBridge";
 import { STUDY_NAV_HEIGHT, StudyNavBar } from "./StudyNavBar";
 
-// A full-screen scene with Prof. Morel, used for the greeting and the step
-// transitions of the original activity (C1 to C3). A line without screen
+// A full-screen scene with Prof. Morel, used for the opening, the instructions
+// and the reveal at the end (C4 to C7). A line without screen
 // content puts the mentor centre stage; a line with screen content shows it
 // on a projection screen, with the mentor to the side and the dig site
 // blurred behind.
@@ -22,64 +21,7 @@ export type SceneLine = {
   action?: string;
   // Replaces the scene's title while this line is shown.
   heading?: string;
-  // A question the group answers on the screen before going on.
-  choice?: SceneChoice;
 };
-
-// One small question per step transition, the same in every condition. A
-// wrong answer gets a hint and another try; after two wrong answers the
-// mentor gives the answer, so no group is ever stuck.
-export type SceneChoice = {
-  id: `choice-${BridgeStep}`;
-  options: { id: string; label: string }[];
-  answer: string;
-  hint: string;
-  success: string;
-  reveal: string;
-};
-
-// What the screen needs to draw the question's tap targets.
-export type ChoiceView = {
-  options: SceneChoice["options"];
-  answer: string;
-  wrong: string[];
-  isResolved: boolean;
-  pick: (optionId: string) => void;
-};
-
-type ChoiceState = { wrong: string[]; resolvedBy: "answer" | "reveal" | null };
-
-const MAX_WRONG_ANSWERS = 2;
-
-// Large answer buttons, for questions that are not about the table itself.
-export function ChoiceButtons({ choice }: { choice: ChoiceView }) {
-  return (
-    <div className="flex flex-wrap justify-center gap-[14px]" role="group" aria-label="Réponses possibles">
-      {choice.options.map((option) => {
-        const isWrong = choice.wrong.includes(option.id);
-        const isAnswer = choice.isResolved && option.id === choice.answer;
-
-        return (
-          <button
-            className={`min-h-[60px] min-w-[190px] rounded-[18px] border-[3px] px-[26px] text-[21px] font-semibold transition ${ink.focus} disabled:cursor-default ${
-              isAnswer
-                ? "border-[#1f6b33] bg-[#e3f4e6] text-[#1f6b33] shadow-[0_5px_0_#1f6b33]"
-                : isWrong
-                  ? "border-[#a3231a] bg-[#fde4e1] text-[#a3231a] line-through"
-                  : "border-[#2b1d14] bg-white text-[#2b1d14] shadow-[0_5px_0_#2b1d14] hover:bg-[#fff3d6] active:translate-y-[4px] active:shadow-[0_1px_0_#2b1d14]"
-            }`}
-            disabled={choice.isResolved || isWrong}
-            key={option.id}
-            onClick={() => choice.pick(option.id)}
-            type="button"
-          >
-            {option.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 // French puts a space before ? ! : ; and it must not break, or the sign can
 // start a new line on its own. The same inside « ».
@@ -142,7 +84,7 @@ export function MentorScene({
   title: string;
   lines: SceneLine[];
   // What the projection screen shows on a line; null puts the mentor centre stage.
-  renderScreen?: (lineIndex: number, choice: ChoiceView | null) => SceneScreen | null;
+  renderScreen?: (lineIndex: number) => SceneScreen | null;
   finishLabel: string;
   // The scene's name in the time log.
   screenName: string;
@@ -159,67 +101,9 @@ export function MentorScene({
   onFinish: () => void;
 }) {
   const [lineIndex, setLineIndex] = useState(0);
-  const [choiceStates, setChoiceStates] = useState<Record<number, ChoiceState>>({});
   const [isClosing, setIsClosing] = useState(false);
   const line = status ? undefined : lines[lineIndex];
-  const choiceSpec = line?.choice;
-  // A question answered earlier this run (e.g. on a replay) shows its answer.
-  const choiceState: ChoiceState =
-    choiceStates[lineIndex] ??
-    (choiceSpec && hasSeenGuidance(choiceSpec.id)
-      ? { wrong: [], resolvedBy: "answer" }
-      : { wrong: [], resolvedBy: null });
-  const isChoiceOpen = Boolean(choiceSpec) && choiceState.resolvedBy === null;
-  const lineText = frenchSpacing(
-    !line
-      ? ""
-      : !choiceSpec
-        ? line.text
-        : choiceState.resolvedBy === "answer"
-          ? choiceSpec.success
-          : choiceState.resolvedBy === "reveal"
-            ? choiceSpec.reveal
-            : choiceState.wrong.length > 0
-              ? choiceSpec.hint
-              : line.text,
-  );
-  const lineMood: MentorMood | undefined = !line
-    ? undefined
-    : !choiceSpec || (choiceState.resolvedBy === null && choiceState.wrong.length === 0)
-      ? line.mood
-      : choiceState.resolvedBy === "answer"
-        ? "happy"
-        : choiceState.resolvedBy === "reveal"
-          ? "point"
-          : "think";
-
-  const pick = (optionId: string) => {
-    if (!choiceSpec || choiceState.resolvedBy !== null) {
-      return;
-    }
-
-    const attempt = choiceState.wrong.length + 1;
-    const isCorrect = optionId === choiceSpec.answer;
-    const wrong = isCorrect ? choiceState.wrong : [...choiceState.wrong, optionId];
-    const resolvedBy = isCorrect ? "answer" : wrong.length >= MAX_WRONG_ANSWERS ? "reveal" : null;
-
-    logAction(`${screenName}_choice:${optionId}:${attempt}`);
-
-    if (resolvedBy) {
-      markGuidanceSeen(choiceSpec.id);
-    }
-
-    setChoiceStates((states) => ({ ...states, [lineIndex]: { wrong, resolvedBy } }));
-  };
-  const choiceView: ChoiceView | null = choiceSpec
-    ? {
-        options: choiceSpec.options,
-        answer: choiceSpec.answer,
-        wrong: choiceState.wrong,
-        isResolved: choiceState.resolvedBy !== null,
-        pick,
-      }
-    : null;
+  const lineText = frenchSpacing(line?.text ?? "");
   const timedLineCount = timedLines ?? lines.length;
   const endTiming = useSceneTiming(screenName, timedLineCount > 0);
   const finishScene = () => {
@@ -227,17 +111,13 @@ export function MentorScene({
     setIsClosing(true);
   };
   const isLastLine = lineIndex === lines.length - 1;
-  const screen = line && renderScreen ? renderScreen(lineIndex, choiceView) : null;
+  const screen = line && renderScreen ? renderScreen(lineIndex) : null;
   const isCentreStage = !screen;
   const showsPage = revealsPageOnLastLine && Boolean(line) && isLastLine;
 
   const advance = () => {
     if (!line) {
       finishScene();
-      return;
-    }
-
-    if (isChoiceOpen) {
       return;
     }
 
@@ -254,16 +134,11 @@ export function MentorScene({
   };
 
   const bubbleText = status?.kind === "error" ? status.message : status?.kind === "loading" ? "Chargement…" : lineText;
-  const buttonLabel =
-    status?.kind === "error" || (line && isLastLine)
-      ? finishLabel
-      : isChoiceOpen
-        ? "Réponds sur le tableau"
-        : (line?.action ?? "Suivant");
+  const buttonLabel = status?.kind === "error" || (line && isLastLine) ? finishLabel : (line?.action ?? "Suivant");
 
   const mentor = (
     <motion.div className="w-full" layoutId="mentor" transition={{ duration: 0.5, ease: "easeInOut" }}>
-      <MentorCharacter mood={lineMood ?? "happy"} />
+      <MentorCharacter mood={line?.mood ?? "happy"} />
     </motion.div>
   );
 
@@ -343,12 +218,7 @@ export function MentorScene({
                         {secondaryAction.label}
                       </Button>
                     )}
-                    <Button
-                      autoFocus
-                      className={ink.button}
-                      isDisabled={status?.kind === "loading" || isChoiceOpen}
-                      onPress={advance}
-                    >
+                    <Button autoFocus className={ink.button} isDisabled={status?.kind === "loading"} onPress={advance}>
                       {buttonLabel}
                     </Button>
                   </>

@@ -17,6 +17,7 @@ export function TrainingWalkthrough({
   rows,
   features,
   hasFinished,
+  isPaused,
   onFinish,
   back,
   next,
@@ -26,6 +27,8 @@ export function TrainingWalkthrough({
   features?: string[];
   // Every dinosaur has passed (also when coming back to the page).
   hasFinished: boolean;
+  // The instructions are open over the page: the dinosaurs wait.
+  isPaused: boolean;
   onFinish: () => void;
   back: ReactNode;
   // Only shown once every dinosaur has passed.
@@ -39,6 +42,7 @@ export function TrainingWalkthrough({
     setIndex,
     count: rows.length,
     isAnswered: !isRunning,
+    isPaused,
     pauseMs: ANSWER_READING_MS,
     startsFinished: hasFinished,
     onFinish,

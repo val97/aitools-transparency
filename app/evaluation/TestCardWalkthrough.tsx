@@ -87,12 +87,15 @@ export function TestCardWalkthrough({
   rows,
   features,
   treeNodes,
+  isPaused = false,
   startsFinished = false,
   onComplete,
 }: {
   rows: TestRow[];
   features: string[];
   treeNodes?: WhiteBoxTreeNode[];
+  // The instructions are open over the page: the dinosaurs wait.
+  isPaused?: boolean;
   // Back from the score page: every dinosaur is already tested.
   startsFinished?: boolean;
   onComplete: () => void;
@@ -110,6 +113,7 @@ export function TestCardWalkthrough({
     count: rows.length,
     startCount,
     isAnswered: !isRunning,
+    isPaused,
     answerMs: treeNodes ? TREE_ANSWER_MS : ANSWER_MS,
     verdictMs: VERDICT_MS,
     endLabel: "Calculer le score du programme",

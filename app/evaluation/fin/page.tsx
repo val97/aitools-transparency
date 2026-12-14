@@ -18,6 +18,7 @@ import {
 } from "@/app/lib/experimentCollection";
 import { HiddenPartsReveal } from "../HiddenPartsReveal";
 import { useExperimentCondition } from "@/app/lib/experimentCondition";
+import { readPlace, savePlace } from "@/app/lib/studyPlace";
 import { clearSessionData } from "@/app/lib/sessionReset";
 import { PAGE_BACKGROUND_CLASS } from "@/app/lib/uiStyle";
 
@@ -50,7 +51,12 @@ export default function EvaluationFinishedPage() {
   const router = useRouter();
   const openingStage = useSyncExternalStore(subscribeToStorage, getOpeningStage, getServerOpeningStage);
   const [stage, setStage] = useState<Stage | null>(null);
-  const [closing, setClosing] = useState<Closing>("interview");
+  const [closing, setClosing] = useState<Closing>(() => readPlace("closing") ?? "interview");
+  // A reload brings the group back to the same part.
+  const goToClosing = (part: Closing) => {
+    setClosing(part);
+    savePlace("closing", part);
+  };
   const currentStage = stage ?? openingStage;
   const isGuided = isGuidedCondition(useExperimentCondition());
 
@@ -129,7 +135,7 @@ export default function EvaluationFinishedPage() {
         <HiddenPartsReveal
           onDone={() => {
             logReveal("end");
-            setClosing("goodbye");
+            goToClosing("goodbye");
           }}
           topBar={<StudyNavBar current={5} />}
         />
@@ -147,7 +153,7 @@ export default function EvaluationFinishedPage() {
               <ResearcherCodeForm
                 onUnlock={() => {
                   logReveal("start");
-                  setClosing("reveal");
+                  goToClosing("reveal");
                 }}
               />
             }

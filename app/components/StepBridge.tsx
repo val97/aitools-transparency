@@ -19,9 +19,8 @@ export function isGuidedCondition(condition: ExperimentCondition | null): condit
 }
 
 // A recap of each step (2 to 4), plus the mentor's first greeting at step 1.
-// What a group has already seen this run: the greeting, a step transition,
-// or a transition's question (answered).
-export type GuidanceMoment = BridgeStep | "greeting" | `choice-${BridgeStep}`;
+// What a group has already seen this run: the greeting or a step transition.
+export type GuidanceMoment = BridgeStep | "greeting";
 
 // Seen moments are remembered per run (keyed by the run's start time), so a
 // recap or greeting shows once on arrival and not again when the instructions

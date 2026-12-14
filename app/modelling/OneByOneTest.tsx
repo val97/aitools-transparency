@@ -14,6 +14,7 @@ export function useOneByOneTest({
   count,
   startCount = 0,
   isAnswered,
+  isPaused = false,
   answerMs,
   verdictMs,
   endLabel,
@@ -28,6 +29,8 @@ export function useOneByOneTest({
   startCount?: number;
   // Whether the program has answered for the dinosaur shown.
   isAnswered: boolean;
+  // The instructions are open over the page: the dinosaurs wait.
+  isPaused?: boolean;
   // How long the answer, then the turned card, stay before going on.
   answerMs: number;
   verdictMs: number;
@@ -43,7 +46,7 @@ export function useOneByOneTest({
   const isFinished = revealedCount === count;
 
   useEffect(() => {
-    if (!isPlaying || isFinished || !isAnswered) {
+    if (!isPlaying || isPaused || isFinished || !isAnswered) {
       return;
     }
 
@@ -60,7 +63,7 @@ export function useOneByOneTest({
     );
 
     return () => window.clearTimeout(timer);
-  }, [answerMs, index, isAnswered, isFinished, isPlaying, isRevealed, setIndex, verdictMs]);
+  }, [answerMs, index, isAnswered, isFinished, isPaused, isPlaying, isRevealed, setIndex, verdictMs]);
 
   // Going back to a dinosaur stops the others, so the group can look at it.
   const pick = (picked: number) => {
@@ -177,6 +180,7 @@ export function useDinoParade({
   setIndex,
   count,
   isAnswered,
+  isPaused = false,
   pauseMs,
   startsFinished = false,
   onFinish,
@@ -186,6 +190,8 @@ export function useDinoParade({
   count: number;
   // Whether the dinosaur shown has its answer.
   isAnswered: boolean;
+  // The instructions are open over the page: the dinosaurs wait.
+  isPaused?: boolean;
   // Time to read the answer before the next dinosaur.
   pauseMs: number;
   startsFinished?: boolean;
@@ -195,7 +201,7 @@ export function useDinoParade({
   const [testedCount, setTestedCount] = useState(startsFinished ? count : 1);
 
   useEffect(() => {
-    if (isFinished || !isAnswered) {
+    if (isPaused || isFinished || !isAnswered) {
       return;
     }
 
@@ -210,7 +216,7 @@ export function useDinoParade({
     }, pauseMs);
 
     return () => window.clearTimeout(timer);
-  }, [count, index, isAnswered, isFinished, onFinish, pauseMs, setIndex]);
+  }, [count, index, isAnswered, isFinished, isPaused, onFinish, pauseMs, setIndex]);
 
   return { testedCount };
 }

@@ -610,7 +610,7 @@ function ModellingPageContent() {
 
     return saved.startsWith(`${INSIDE_PROMPT}\n`) ? saved.slice(INSIDE_PROMPT.length + 1) : "";
   });
-  const [insideAnswer, setInsideAnswer] = useState(savedInsideAnswer);
+  const [insideAnswer, setInsideAnswer] = useState(() => savedInsideAnswer || (readPlace("insideDraft") ?? ""));
   const isInsideAnswerLocked = savedInsideAnswer !== "";
   const [isBlackBoxTraining, setIsBlackBoxTraining] = useState(false);
   const [blackBoxTrainingError, setBlackBoxTrainingError] = useState<string | null>(null);
@@ -858,7 +858,10 @@ function ModellingPageContent() {
                       ? "border-transparent bg-[#f6f1e7]"
                       : "border-[#a9c8f5] bg-white focus:border-[#006fee]"
                   }`}
-                  onChange={(event) => setInsideAnswer(event.target.value)}
+                  onChange={(event) => {
+                    setInsideAnswer(event.target.value);
+                    savePlace("insideDraft", event.target.value);
+                  }}
                   placeholder="Écrivez votre réponse ici…"
                   readOnly={isInsideAnswerLocked}
                   value={insideAnswer}
@@ -895,6 +898,7 @@ function ModellingPageContent() {
             rows={trainingResult.predictionRows}
             features={hidesData ? undefined : modelInput.features}
             hasFinished={hasSeenAllAnswers}
+            isPaused={isHelpOpen}
             onFinish={finishAnswers}
             back={
               <Button className={SECONDARY_BUTTON_CLASS} onPress={() => setModelPage("guess")}>
@@ -921,6 +925,7 @@ function ModellingPageContent() {
           <TreeWalk
             rows={trainingResult.predictionRows}
             nodes={revealedTree}
+            isPaused={isHelpOpen}
             back={
               <Button className={SECONDARY_BUTTON_CLASS} onPress={() => setModelPage("gini")}>
                 Retour

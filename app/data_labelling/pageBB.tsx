@@ -185,9 +185,18 @@ export default function BlackBox({
   // C4 to C7: a sheet already read, opened again from its tab.
   const [reopenedDino, setReopenedDino] = useState<DinoName | null>(null);
 
+  // C4 to C7: the team's labels are known from the start. Saved straight away, so
+  // going back to this page (browser's Back, then Forward) never leaves the
+  // program without them: it would build another tree.
+  const areLabelsKnown = mode !== "stamped";
+
   useEffect(() => {
-    clearDinoLabels();
-  }, []);
+    if (areLabelsKnown) {
+      saveDinoLabels(ARCHAEOLOGIST_DIETS);
+    } else {
+      clearDinoLabels();
+    }
+  }, [areLabelsKnown]);
 
   const remainingDinos = dinos.filter((dino) => dino.state === "left").map((dino) => dino.name);
   const selectedDino = dinos.find((dino) => dino.state === "selected")?.name ?? null;

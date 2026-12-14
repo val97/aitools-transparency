@@ -33,11 +33,14 @@ function valueAt(node: WhiteBoxTreeNode, row: PredictionTableRow) {
 export function TreeWalk({
   rows,
   nodes,
+  isPaused,
   back,
   next,
 }: {
   rows: PredictionTableRow[];
   nodes: WhiteBoxTreeNode[];
+  // The instructions are open over the page: the dinosaur waits.
+  isPaused: boolean;
   back: ReactNode;
   next: ReactNode;
 }) {
@@ -51,14 +54,14 @@ export function TreeWalk({
   const highlightedIds = useMemo(() => new Set(path.slice(0, step + 1).map((node) => node.id)), [path, step]);
 
   useEffect(() => {
-    if (step >= lastStep) {
+    if (isPaused || step >= lastStep) {
       return;
     }
 
     const timer = window.setTimeout(() => setStepsTaken(step + 1), STEP_MS);
 
     return () => window.clearTimeout(timer);
-  }, [lastStep, selectedIndex, step]);
+  }, [isPaused, lastStep, selectedIndex, step]);
 
   const showDino = useCallback((index: number) => {
     setSelectedIndex(index);
@@ -69,6 +72,7 @@ export function TreeWalk({
     setIndex: showDino,
     count: rows.length,
     isAnswered: step >= lastStep,
+    isPaused,
     pauseMs: ANSWER_READING_MS,
   });
 

@@ -2,7 +2,7 @@
 
 import { type ReactNode } from "react";
 import { motion } from "framer-motion";
-import { ShapeRow } from "@/app/components/StepVisuals";
+import { type Shape } from "@/app/components/StepVisuals";
 import { logAction } from "@/app/lib/experimentCollection";
 import { CLICKABLE_CARD_CLASS, DIET_COLORS, SELECTED_CARD_CLASS, STATIC_CARD_CLASS } from "@/app/lib/uiStyle";
 import { displayQuestion, formatGini, groupShapes } from "./ModelReveal";
@@ -22,9 +22,30 @@ function withoutNegation(split: WhiteBoxGiniResult): WhiteBoxGiniResult {
     : split;
 }
 
+// One mark per dinosaur, in one line and as large as the box allows. `slots` is
+// the largest group on the page, so every box has marks of the same size.
+function GroupMarks({ shapes, slots }: { shapes: Shape[]; slots: number }) {
+  return (
+    <span className="@container block w-full">
+      <span className="flex gap-[6px]">
+        {shapes.map((shape, index) => (
+          <span
+            className={`aspect-square shrink-0 ${shape === "c" ? "rounded-full" : "rounded-[4px]"}`}
+            key={index}
+            style={{
+              backgroundColor: DIET_COLORS[shape === "c" ? "carnivore" : "herbivore"].solid,
+              width: `min(30px, calc((100cqw - ${(slots - 1) * 6}px) / ${slots}))`,
+            }}
+          />
+        ))}
+      </span>
+    </span>
+  );
+}
+
 function Legend() {
   return (
-    <p className="flex items-center justify-center gap-[18px] text-[15px] text-[#3f3f46]">
+    <p className="flex items-center justify-center gap-[18px] text-[16px] text-[#3f3f46]">
       <span className="flex items-center gap-[7px]">
         <span className="size-[14px] rounded-full" style={{ backgroundColor: DIET_COLORS.carnivore.solid }} /> carnivore
       </span>
@@ -56,6 +77,10 @@ export function FirstQuestion({
     .sort((first, second) => features.indexOf(first.feature) - features.indexOf(second.feature))
     .map(withoutNegation);
   const hasChosen = choice !== null;
+  const slots = Math.max(
+    1,
+    ...candidates.flatMap((split) => [groupShapes(split.yes).length, groupShapes(split.no).length]),
+  );
 
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col justify-between gap-[clamp(8px,1.6dvh,18px)]">
@@ -84,7 +109,7 @@ export function FirstQuestion({
                 type="button"
               >
                 <span className="flex min-h-[30px] w-full items-center justify-between gap-[10px]">
-                  <span className="text-[clamp(16px,1.35vw,21px)] font-bold">{displayQuestion(split)}</span>
+                  <span className="text-[clamp(18px,1.6vw,24px)] font-bold">{displayQuestion(split)}</span>
                   {hasChosen && (
                     <motion.span
                       animate={{ opacity: 1, scale: 1 }}
@@ -98,18 +123,18 @@ export function FirstQuestion({
                 <span className="grid w-full grid-cols-2 gap-[12px]">
                   {(["yes", "no"] as const).map((branch) => (
                     <span
-                      className="flex min-h-[42px] items-center gap-[10px] rounded-[10px] bg-[#f6f1e7] px-[12px] py-[6px]"
+                      className="flex flex-col gap-[6px] rounded-[10px] bg-[#f6f1e7] px-[12px] py-[clamp(6px,1.2dvh,12px)]"
                       key={branch}
                     >
-                      <span className="text-[13px] font-semibold text-[#52525b]">
+                      <span className="text-[15px] font-semibold text-[#52525b]">
                         {branch === "yes" ? "OUI" : "NON"}
                       </span>
-                      <ShapeRow className="" shapes={groupShapes(split[branch])} />
+                      <GroupMarks shapes={groupShapes(split[branch])} slots={slots} />
                     </span>
                   ))}
                 </span>
                 {/* The line keeps its height, so the cards do not jump. */}
-                <span className="flex min-h-[20px] gap-[14px] text-[14px] font-semibold">
+                <span className="flex min-h-[22px] gap-[14px] text-[15px] font-semibold">
                   {isProgramChoice && <span className="text-[#0059c9]">Choix du programme</span>}
                   {hasChosen && isOwnChoice && <span className="text-[#3f3f46]">Votre choix</span>}
                 </span>

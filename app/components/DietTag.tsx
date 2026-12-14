@@ -10,7 +10,7 @@ export function DietTag({
   children,
 }: {
   diet: unknown;
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "lg";
   // Full width, for counts such as "Carnivores : 4".
   block?: boolean;
   // Replaces the default "Carnivore" / "Herbivore".
@@ -22,7 +22,11 @@ export function DietTag({
   return (
     <span
       className={`${block ? "flex w-full" : "inline-flex"} items-center justify-center whitespace-nowrap rounded-[6px] font-semibold ${
-        size === "sm" ? "min-h-[22px] px-[8px] text-[12px]" : "min-h-[28px] px-[10px] text-[14px]"
+        {
+          sm: "min-h-[22px] px-[8px] text-[12px]",
+          md: "min-h-[28px] px-[10px] text-[14px]",
+          lg: "min-h-[34px] px-[12px] text-[18px]",
+        }[size]
       }`}
       style={{ backgroundColor: colors.tint, color: colors.text, boxShadow: `inset 0 0 0 1px ${colors.ring}` }}
     >

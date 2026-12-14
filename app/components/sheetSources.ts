@@ -20,7 +20,7 @@ export type Box = { x: number; y: number; width: number; height: number };
 
 // The colour of each characteristic, the same on the example sheet and in the
 // table, and where its value is written on the sheet, in pixels of the
-// 1409 × 2000 image.
+// 1409 × 2000 image. No violet or ochre: those two only ever mean a diet.
 export const FEATURE_SOURCES: Record<string, { color: string; fill: string; boxes: Box[] }> = {
   bipède: {
     color: "#0b4fa3",
@@ -33,16 +33,16 @@ export const FEATURE_SOURCES: Record<string, { color: string; fill: string; boxe
     boxes: [{ x: 776, y: 1089, width: 151, height: 42 }],
   },
   "poids (kg)": {
-    color: "#c2410c",
-    fill: "rgba(194,65,12,0.16)",
+    color: "#b0246a",
+    fill: "rgba(176,36,106,0.14)",
     boxes: [
       { x: 1138, y: 1089, width: 86, height: 42 },
       { x: 101, y: 1132, width: 36, height: 42 },
     ],
   },
   période: {
-    color: "#7b2d8e",
-    fill: "rgba(123,45,142,0.16)",
+    color: "#0b6b80",
+    fill: "rgba(11,107,128,0.16)",
     boxes: [
       { x: 928, y: 640, width: 146, height: 52 },
       { x: 1068, y: 698, width: 112, height: 72 },

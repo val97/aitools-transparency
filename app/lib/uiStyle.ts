@@ -7,6 +7,8 @@
 //   labels (diet tags, OUI/NON in the tree, feature values) are flat and have
 //   neither, so they never look like buttons.
 
+import { ink } from "@/app/components/sceneStyle";
+
 export type Diet = "carnivore" | "herbivore";
 
 export const DIET_COLORS: Record<Diet, { solid: string; text: string; tint: string; ring: string }> = {
@@ -39,8 +41,8 @@ export const PAGE_BACKGROUND_CLASS = "page-backdrop";
 // The start page's own picture.
 export const HOME_BACKGROUND_CLASS = "home-backdrop";
 
-// Navigation buttons.
-export const PRIMARY_BUTTON_CLASS =
-  "min-h-[40px] rounded-[22px] bg-[#006fee] px-[18px] text-[15px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-45";
-export const SECONDARY_BUTTON_CLASS =
-  "min-h-[40px] rounded-[22px] border border-[#c9c9cf] bg-white px-[18px] text-[15px] font-medium text-[#18181b]";
+// Buttons of the step pages (C4 to C7), the same as in Prof. Morel's scenes.
+// The page holds the font variables (STUDY_PAGE_CLASS).
+const SCENE_FONT = "font-[family-name:var(--font-scene)]";
+export const PRIMARY_BUTTON_CLASS = `${SCENE_FONT} ${ink.button} disabled:cursor-not-allowed disabled:border-[#c9bba8] disabled:bg-[#efe6d8] disabled:text-[#5c4a3c] disabled:opacity-100 disabled:shadow-none`;
+export const SECONDARY_BUTTON_CLASS = `${SCENE_FONT} ${ink.secondaryButton}`;

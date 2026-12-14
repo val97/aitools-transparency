@@ -15,7 +15,6 @@ import { whiteBoxPathForRow } from "./whiteBoxTree";
 
 const STEP_MS = 1300;
 const ANSWER_READING_MS = 1800;
-const NO_NAMES = new Map<string, string[]>();
 
 // What the dinosaur shows at a question: "7 400 kg", or "bipède : oui".
 function valueAt(node: WhiteBoxTreeNode, row: PredictionTableRow) {
@@ -85,7 +84,6 @@ export function TreeWalk({
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col gap-[clamp(8px,1.6dvh,18px)]">
       <ModelTreeView
-        dinosaursByLeaf={NO_NAMES}
         highlightedIds={highlightedIds}
         maxScale={1.7}
         nodes={nodes}

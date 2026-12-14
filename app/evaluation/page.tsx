@@ -41,7 +41,7 @@ import { buildWhiteBoxPredictionRows } from "@/app/modelling/whiteBoxTree";
 import { DietTag } from "@/app/components/DietTag";
 import { STUDY_PAGE_CLASS, StudyFrame } from "@/app/components/StudyFrame";
 import { Column } from "@/app/modelling/ModelReveal";
-import { PAGE_BACKGROUND_CLASS } from "@/app/lib/uiStyle";
+import { PAGE_BACKGROUND_CLASS, PRIMARY_BUTTON_CLASS, SECONDARY_BUTTON_CLASS } from "@/app/lib/uiStyle";
 import { TourTipContent } from "../components/TourTip";
 import { ink } from "@/app/components/sceneStyle";
 import { ScoreReflection } from "./ScoreReflection";
@@ -1173,7 +1173,7 @@ export default function EvaluationPage() {
               </div>
               <div className="flex flex-wrap items-center justify-between gap-[14px]">
                 <Button
-                  className="min-h-[40px] rounded-[22px] border border-[#dedee0] bg-white px-[18px] text-[15px] font-medium text-[#18181b]"
+                  className={SECONDARY_BUTTON_CLASS}
                   onPress={() => goToCardPage("cards")}
                 >
                   Retour
@@ -1181,7 +1181,7 @@ export default function EvaluationPage() {
                 <div className="flex items-center gap-[14px]">
                   {verificationLine}
                   <Button
-                    className="min-h-[40px] rounded-[22px] bg-[#006fee] px-[18px] text-[15px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-45"
+                    className={PRIMARY_BUTTON_CLASS}
                     isDisabled={isCheckingAnswers}
                     type="submit"
                   >
@@ -1200,7 +1200,10 @@ export default function EvaluationPage() {
 
   const evaluationPageBody = (
     <>
-          <section className="flex w-full items-center justify-center overflow-x-auto py-[18px]" aria-label="Programme à évaluer">
+          <section
+            aria-label="Programme à évaluer"
+            className={`flex w-full items-center justify-center overflow-x-auto py-[18px] ${isCardEvaluation ? "min-h-0 flex-1" : ""}`}
+          >
             <div className="flex min-w-max items-center justify-center">
               <div className="w-[545px] shrink-0">
                 <TestDataCard
@@ -1300,7 +1303,7 @@ export default function EvaluationPage() {
     >
       <ActivityInstructionsButton onPress={openInstructions} step={4} />
       {isCardEvaluation ? (
-        <StudyFrame fill={false} text={GUIDED_EVALUATION_TEXT} title="Évaluation du programme">
+        <StudyFrame text={GUIDED_EVALUATION_TEXT} title="Évaluation du programme">
           {evaluationPageBody}
         </StudyFrame>
       ) : (

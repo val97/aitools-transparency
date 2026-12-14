@@ -211,7 +211,7 @@ export function SheetToTable({ rows, action }: { rows: TrainingTableRow[]; actio
                 régime_alimentaire
               </th>
               <td className={cellClassName}>
-                <DietTag diet={example[LABEL]} size="sm" />
+                <DietTag diet={example[LABEL]} size="lg" />
               </td>
             </tr>
             {PREPARED_FEATURES.map((feature, index) => (

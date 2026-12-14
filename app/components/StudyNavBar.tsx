@@ -27,10 +27,10 @@ export function StudyNavBar({
   return (
     <nav
       aria-label="Progression de l'activité"
-      className={`fixed inset-x-0 top-0 z-40 grid grid-cols-[1fr_auto_1fr] items-center gap-[12px] border-b-[3px] border-[#2b1d14] bg-[#fffaf0] px-[16px] text-[#2b1d14] ${sceneFontClassName}`}
+      className={`fixed inset-x-0 top-0 z-40 grid grid-cols-[minmax(max-content,1fr)_auto_minmax(0,1fr)] items-center gap-[12px] border-b-[3px] border-[#2b1d14] bg-[#fffaf0] px-[16px] text-[#2b1d14] ${sceneFontClassName}`}
       style={{ height: STUDY_NAV_HEIGHT }}
     >
-      <div className="flex min-w-0 items-center">
+      <div className="flex items-center">
         {onShowInstructions && (
           <button
             aria-label="Revoir les consignes de l'étape"
@@ -82,7 +82,7 @@ export function StudyNavBar({
                 </span>
                 {/* On narrower screens only the current step keeps its name. */}
                 <span className={isCurrent ? "" : "sr-only min-[1400px]:not-sr-only"}>{label}</span>
-                {isCurrent && progress && <span className="font-semibold text-[#f0b35a]">· {progress}</span>}
+                {isCurrent && progress && <span className="font-semibold text-[#f0b35a] max-[759px]:sr-only">· {progress}</span>}
               </span>
             </li>
           );

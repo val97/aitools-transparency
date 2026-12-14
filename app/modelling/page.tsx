@@ -267,10 +267,8 @@ function TrainingDataCard({
 }
 
 function BlackBoxedModel({ isTrained, isDisabled = false, isTraining = false, onTrain }: ModelCardProps) {
-  // C4 to C7: a darker blue, easier to read.
-  const startClassName = isGuidedCondition(useExperimentCondition())
-    ? "bg-[#006fee] text-white hover:bg-[#0059c9]"
-    : "bg-[#0485f7] text-white hover:bg-[#006fee]";
+  // C4 to C7: the same button as everywhere else in the guided version.
+  const isGuided = isGuidedCondition(useExperimentCondition());
   const gearClassName = `absolute size-[20px] text-[#18181b] ${isTraining ? "animate-spin" : ""}`;
 
   return (
@@ -283,11 +281,15 @@ function BlackBoxedModel({ isTrained, isDisabled = false, isTraining = false, on
         {MODEL_CONFIG.title}
       </h2>
       <Button
-        className={`min-h-[40px] rounded-full px-[16px] text-[14px] font-medium ${
-          isTrained || isTraining
-            ? "border border-[#dedee0] bg-white text-[#18181b]"
-            : startClassName
-        }`}
+        className={
+          isGuided && !isTrained && !isTraining
+            ? PRIMARY_BUTTON_CLASS
+            : `min-h-[40px] rounded-full px-[16px] text-[14px] font-medium ${
+                isTrained || isTraining
+                  ? "border border-[#dedee0] bg-white text-[#18181b]"
+                  : "bg-[#0485f7] text-white hover:bg-[#006fee]"
+              }`
+        }
         isDisabled={isDisabled}
         onPress={onTrain}
       >
@@ -520,7 +522,7 @@ function TrainingOutputsTable({
       }
     >
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse whitespace-nowrap text-left text-[13px] text-[#18181b] [&_td_span]:min-h-[26px]">
+        <table className="w-full border-collapse whitespace-nowrap text-left text-[clamp(14px,1.15vw,17px)] text-[#18181b] [&_td_span]:min-h-[26px]">
           <thead>
             <tr className="border-b border-[#dedee0] text-[#52525b]">
               <SortableHeader column="nom" label="nom" sortConfig={sortConfig} onSort={updateSort} />
@@ -541,7 +543,7 @@ function TrainingOutputsTable({
                 <td className="px-[8px] py-[2px] font-medium">
                   <span className="flex items-center gap-[8px]">
                     {dinoPictureSrc(String(row.nom ?? "")) && (
-                      <Image alt="" className="h-[26px] w-[44px] object-contain" height={26} src={dinoPictureSrc(String(row.nom ?? "")) ?? ""} width={44} />
+                      <Image alt="" className="h-[26px] w-[36px] shrink-0 object-contain" height={26} src={dinoPictureSrc(String(row.nom ?? "")) ?? ""} width={44} />
                     )}
                     {String(row.nom ?? "")}
                   </span>
@@ -848,7 +850,7 @@ function ModellingPageContent() {
           <div className="flex min-h-0 w-full flex-1 items-stretch gap-[24px]">
             <TrainingOutputsTable rows={trainingResult.predictionRows} features={hidesData ? [] : modelInput.features} />
             {/* A free answer. No features to tick: they would suggest it. */}
-            <section className="flex w-[340px] shrink-0 flex-col gap-[16px]">
+            <section className="flex w-[clamp(290px,24vw,380px)] shrink-0 flex-col gap-[16px]">
               <ProgramBox isRunning={false} large />
               <label className="flex min-h-0 flex-1 flex-col gap-[10px]">
                 <span className="text-pretty text-[19px] font-semibold leading-[1.4]">{INSIDE_PROMPT}</span>
@@ -980,7 +982,7 @@ function ModellingPageContent() {
   const trainingPageBody = (
     <>
 
-          <section className={`flex w-full items-center justify-center overflow-x-auto py-[18px]`} aria-label="Programme à entraîner">
+          <section className={`flex w-full items-center justify-center overflow-x-auto py-[18px] ${showOutputs ? "min-h-0 flex-1" : ""}`} aria-label="Programme à entraîner">
             <div className="flex min-w-max items-center justify-center">
               {/* C4 to C7: narrower on small windows, so the three cards fit side by side. */}
               <div className={`shrink-0 ${showOutputs ? "w-[clamp(400px,34vw,545px)]" : "w-[545px]"}`}>
@@ -1072,7 +1074,11 @@ function ModellingPageContent() {
 
           <div className="flex justify-end">
             <Button
-              className="min-h-[40px] rounded-[22px] bg-[#006fee] px-[18px] text-[15px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-45"
+              className={
+                showOutputs
+                  ? PRIMARY_BUTTON_CLASS
+                  : "min-h-[40px] rounded-[22px] bg-[#006fee] px-[18px] text-[15px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-45"
+              }
               isDisabled={showOutputs ? !isTrained : !canGoToEvaluation}
               onPress={showOutputs ? () => setIsOutputsPageOpen(true) : goToEvaluation}
             >
@@ -1087,7 +1093,6 @@ function ModellingPageContent() {
       <ActivityInstructionsButton onPress={openInstructions} step={3} />
       {showOutputs ? (
         <StudyFrame
-          fill={false}
           text={isTrained ? GUIDED_TRAINED_TEXT : GUIDED_TRAINING_TEXT}
           title="Entraînement du programme"
         >

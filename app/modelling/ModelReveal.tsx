@@ -176,24 +176,24 @@ function RevealNode({
   node,
   nodesById,
   highlightedIds,
-  dinosaursByLeaf,
   rowGap,
+  isCompact,
 }: {
   node: WhiteBoxTreeNode;
   nodesById: Map<string, WhiteBoxTreeNode>;
   highlightedIds: Set<string>;
-  dinosaursByLeaf: Map<string, string[]>;
   rowGap: number;
+  isCompact: boolean;
 }) {
   const isHighlighted = highlightedIds.has(node.id);
   const noNode = node.leftId ? nodesById.get(node.leftId) : undefined;
   const yesNode = node.rightId ? nodesById.get(node.rightId) : undefined;
   const cardClassName = `relative flex flex-col rounded-[20px] bg-white text-left ${SURFACE_SHADOW} ${STATIC_CARD_CLASS} ${isHighlighted ? "ring-[3px] ring-[#006fee]" : ""}`;
   const branchClassName = (isTaken: boolean) =>
-    `flex min-h-[22px] items-center justify-center border-b-2 text-[12px] font-semibold uppercase tracking-wide ${
+    `flex min-h-[22px] items-center justify-center border-b-2 text-[15px] font-semibold uppercase tracking-wide ${
       isTaken ? "border-[#006fee] text-[#006fee]" : "border-[#d4d4d8] text-[#5f5f68]"
     }`;
-  const childProps = { nodesById, highlightedIds, dinosaursByLeaf, rowGap };
+  const childProps = { nodesById, highlightedIds, rowGap, isCompact };
 
   if (node.selectedSplit && noNode && yesNode) {
     return (
@@ -201,9 +201,9 @@ function RevealNode({
         <div
           data-reveal-node={node.id}
           data-tree-node-card={node.id}
-          className={`${cardClassName} w-[284px] gap-[6px] p-[10px]`}
+          className={`${cardClassName} gap-[2px] px-[8px] py-[8px] ${isCompact ? "w-[192px]" : "w-[290px]"}`}
         >
-          <span className="text-[15px] font-semibold leading-[1.3] text-[#18181b]">
+          <span className="text-balance text-center text-[17px] font-semibold leading-[1.2] text-[#18181b]">
             {displayQuestion(node.selectedSplit)}
           </span>
           <span className="grid w-full grid-cols-2 gap-[12px] px-[8px]">
@@ -216,7 +216,7 @@ function RevealNode({
           </span>
         </div>
         <div style={{ height: rowGap }} aria-hidden="true" />
-        <div className="flex items-start justify-center gap-[14px]">
+        <div className={`flex items-start justify-center ${isCompact ? "gap-[10px]" : "gap-[14px]"}`}>
           <RevealNode node={noNode} {...childProps} />
           <RevealNode node={yesNode} {...childProps} />
         </div>
@@ -225,25 +225,17 @@ function RevealNode({
   }
 
   const prediction = node.counts?.majority ?? "herbivore";
-  const names = dinosaursByLeaf.get(node.id) ?? [];
 
   return (
     <div
       data-reveal-node={node.id}
       data-tree-node-card={node.id}
-      className={`${cardClassName} w-[150px] gap-[6px] p-[10px]`}
+      className={`${cardClassName} items-center py-[10px] ${isCompact ? "w-[106px]" : "w-[126px]"}`}
     >
-      <span className="flex flex-wrap items-center gap-[6px]">
-        <span className="text-[12px] font-medium text-[#71717a]">Réponse :</span>
+      <span className="flex flex-col items-center gap-[4px]">
+        <span className="text-[14px] font-medium leading-[1.3] text-[#5f5f68]">Réponse :</span>
         <DietTag diet={prediction} />
       </span>
-      {names.length > 0 && (
-        <ul className="list-disc pl-[16px] text-[12px] leading-[1.35] text-[#71717a]">
-          {names.map((name) => (
-            <li key={name}>{name}</li>
-          ))}
-        </ul>
-      )}
     </div>
   );
 }
@@ -251,15 +243,16 @@ function RevealNode({
 export function ModelTreeView({
   nodes,
   highlightedIds,
-  dinosaursByLeaf,
   maxScale = 1,
+  isCompact = false,
   traveller,
 }: {
   nodes: WhiteBoxTreeNode[];
   highlightedIds: Set<string>;
-  dinosaursByLeaf: Map<string, string[]>;
   // How much the tree may grow to fill its frame.
   maxScale?: number;
+  // Narrower cards, to sit between two other boxes; centred in its frame.
+  isCompact?: boolean;
   // A dinosaur going down the tree, above the card it has reached.
   traveller?: { name: string; nodeId: string; value: string };
 }) {
@@ -366,15 +359,19 @@ export function ModelTreeView({
 
       resizeObserver.disconnect();
     };
-  }, [nodes, highlightedIds, dinosaursByLeaf, maxScale]);
+  }, [nodes, highlightedIds, maxScale]);
 
   return (
     <div ref={frameRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
       {rootNode && (
         <div
           ref={contentRef}
-          className={`absolute left-1/2 top-0 w-max p-[12px] ${traveller ? "pt-[44px]" : ""}`}
-          style={{ transform: `translateX(-50%) scale(${scale})`, transformOrigin: "top center" }}
+          className={`absolute left-1/2 w-max ${isCompact ? "top-1/2 p-[4px]" : "top-0 p-[12px]"} ${traveller ? "pt-[44px]" : ""}`}
+          style={
+            isCompact
+              ? { transform: `translate(-50%, -50%) scale(${scale})` }
+              : { transform: `translateX(-50%) scale(${scale})`, transformOrigin: "top center" }
+          }
         >
           <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full overflow-visible">
             {[...connectorLines]
@@ -396,8 +393,8 @@ export function ModelTreeView({
               node={rootNode}
               nodesById={nodesById}
               highlightedIds={highlightedIds}
-              dinosaursByLeaf={dinosaursByLeaf}
-              rowGap={traveller ? 44 : 26}
+              rowGap={traveller ? 44 : isCompact ? 20 : 26}
+              isCompact={isCompact}
             />
           </div>
           {traveller && travellerTop && (
@@ -410,7 +407,7 @@ export function ModelTreeView({
             >
               <p
                 aria-live="polite"
-                className="flex h-[32px] -translate-x-1/2 items-center gap-[7px] whitespace-nowrap rounded-full bg-[#006fee] px-[14px] text-[14px] font-bold text-white shadow-[0_3px_10px_rgba(0,111,238,0.35)]"
+                className="flex h-[32px] -translate-x-1/2 items-center gap-[7px] whitespace-nowrap rounded-full bg-[#006fee] px-[14px] text-[16px] font-bold text-white shadow-[0_3px_10px_rgba(0,111,238,0.35)]"
               >
                 {traveller.name}
                 {traveller.value && <span className="font-medium">· {traveller.value}</span>}
@@ -423,19 +420,14 @@ export function ModelTreeView({
   );
 }
 
-// A dinosaur's way down the tree: the cards to light up, and its name in the
-// answer it ends up in.
+// A dinosaur's way down the tree: the cards to light up.
 export function useTreePath(
   row: Record<string, string | number | boolean | undefined> | undefined,
   nodes: WhiteBoxTreeNode[] | undefined,
 ) {
   return useMemo(() => {
     const path = row && nodes ? whiteBoxPathForRow(row as TrainingTableRow, nodes) : [];
-    const leaf = path[path.length - 1];
 
-    return {
-      highlightedIds: new Set(path.map((node) => node.id)),
-      dinosaursByLeaf: new Map(leaf ? [[leaf.id, [String(row?.nom ?? "")]]] : []),
-    };
+    return { highlightedIds: new Set(path.map((node) => node.id)) };
   }, [row, nodes]);
 }

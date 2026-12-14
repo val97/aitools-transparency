@@ -22,10 +22,11 @@ import { logAction, saveDataLabellingEnd } from "@/app/lib/experimentCollection"
 import { clearDinoLabels, saveDinoLabels, type DinoDiet } from "@/app/lib/dinoLabels";
 import { ARCHAEOLOGIST_DIETS, ARCHAEOLOGIST_LABELS, SHEETS_TO_READ } from "@/app/lib/fixedData";
 import { readPlace, savePlace } from "@/app/lib/studyPlace";
+import { sceneFontVariables } from "@/app/components/sceneStyle";
 import { PAGE_BACKGROUND_CLASS, PRIMARY_BUTTON_CLASS } from "@/app/lib/uiStyle";
 
 // C4 to C7: room for the nav bar at the top, then the sheet tabs, then the desk.
-const guidedPageClassName = `relative flex h-dvh w-full flex-col items-center gap-[clamp(10px,2dvh,16px)] overflow-hidden px-[clamp(14px,3.5vw,50px)] pb-[clamp(14px,4dvh,40px)] pt-[calc(52px+clamp(10px,2dvh,16px))] ${PAGE_BACKGROUND_CLASS}`;
+const guidedPageClassName = `relative flex h-dvh w-full flex-col items-center gap-[clamp(10px,2dvh,16px)] overflow-hidden px-[clamp(14px,3.5vw,50px)] pb-[clamp(14px,4dvh,40px)] pt-[calc(52px+clamp(10px,2dvh,16px))] ${PAGE_BACKGROUND_CLASS} ${sceneFontVariables}`;
 const pageClassName = `content-stretch flex h-dvh w-full items-center justify-center overflow-hidden px-[clamp(14px,3.5vw,50px)] py-[clamp(14px,5dvh,60px)] relative ${PAGE_BACKGROUND_CLASS}`;
 const contentClassName =
   "content-stretch flex flex-[1_0_0] gap-[clamp(14px,3vw,50px)] h-full w-full items-stretch justify-end min-h-0 min-w-0 relative";
@@ -300,7 +301,7 @@ export default function BlackBox({
           Vos notes
         </label>
         <textarea
-          className="h-[clamp(60px,9dvh,92px)] w-full resize-none rounded-[10px] border-[1.5px] border-[#d6cfc8] bg-white px-[12px] py-[10px] text-[15px] text-[#18181b] outline-none placeholder:text-[#6b6b73] focus:border-[#006fee]"
+          className="h-[clamp(60px,9dvh,92px)] w-full resize-none rounded-[10px] border-[1.5px] border-[#d6cfc8] bg-white px-[12px] py-[10px] text-[16px] text-[#18181b] outline-none placeholder:text-[#6b6b73] focus:border-[#006fee]"
           id="labelling-notes"
           onChange={(event) => {
             setNotes(event.target.value);
@@ -402,12 +403,12 @@ export default function BlackBox({
                 {/* On a small window this part scrolls; the button stays in view. */}
                 <div className="flex min-h-0 flex-col gap-[clamp(10px,2dvh,16px)] overflow-y-auto">
                 {/* The drawing beside the name, as tall as the card allows. */}
-                <div className="mt-[clamp(10px,2dvh,26px)] flex h-[clamp(112px,20dvh,220px)] shrink-0 items-stretch gap-[14px] pr-[20px]">
+                <div className="mt-[clamp(10px,2dvh,26px)] flex h-[clamp(96px,16dvh,220px)] shrink-0 items-stretch gap-[14px] pr-[20px]">
                   <div className="flex min-w-0 flex-1 flex-col justify-center rounded-r-[32px] bg-[#b4aba6] pl-[20px] pr-[8px]">
                     <h2 className="text-[clamp(16px,1.5vw,28px)] font-extrabold leading-none text-[#111]">
                       {FRENCH_NAMES[openDino] ?? openDino}
                     </h2>
-                    <p className="mt-[6px] text-[13px] font-semibold text-[#3b3330]">
+                    <p className="mt-[6px] text-[14px] font-semibold text-[#3b3330]">
                       {`Fiche ${toRead.indexOf(openDino) + 1} sur ${toRead.length}`}
                     </p>
                   </div>
@@ -436,10 +437,10 @@ export default function BlackBox({
                         diet === "carnivore" ? "bg-[#e9e1f6]" : "bg-[#f6e8d6]"
                       }`}
                     >
-                      <p className="text-[13px] font-semibold text-[#3f3f46]">
+                      <p className="text-[14px] font-semibold text-[#3f3f46]">
                         L&apos;équipe d&apos;archéologues l&apos;a étiqueté{" "}
                         <span
-                          className={`font-extrabold ${diet === "carnivore" ? "text-[#6d3fc0]" : "text-[#b5650d]"}`}
+                          className={`font-extrabold ${diet === "carnivore" ? "text-[#4c2a8a]" : "text-[#7a4206]"}`}
                         >
                           {diet}
                         </span>
@@ -458,7 +459,7 @@ export default function BlackBox({
                       )}
                       {!SHEET_QUOTES[openDino]?.saysDiet && (
                         <div className="mt-[8px]">
-                          <p className="text-[13px] font-semibold text-[#3f3f46]">Raison de l&apos;équipe</p>
+                          <p className="text-[14px] font-semibold text-[#3f3f46]">Raison de l&apos;équipe</p>
                           <p className="text-[15px] leading-[1.4] text-[#18181b]">
                             {ARCHAEOLOGIST_LABELS[openDino]?.reason}
                           </p>

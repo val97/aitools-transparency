@@ -6,7 +6,7 @@ import { ClosedProgramRun, useProgramRun } from "@/app/modelling/ClosedProgramRu
 import { DietTag } from "@/app/components/DietTag";
 import { logAction } from "@/app/lib/experimentCollection";
 import { readPlace, savePlace } from "@/app/lib/studyPlace";
-import { RIGHT_COLOR, WRONG_COLOR } from "@/app/lib/uiStyle";
+import { PRIMARY_BUTTON_CLASS, RIGHT_COLOR, SECONDARY_BUTTON_CLASS, WRONG_COLOR } from "@/app/lib/uiStyle";
 import { ModelTreeView, useTreePath } from "@/app/modelling/ModelReveal";
 import { RealDietBack, TestProgress, useOneByOneTest } from "@/app/modelling/OneByOneTest";
 import { type WhiteBoxTreeNode } from "@/app/modelling/trainingState";
@@ -35,7 +35,7 @@ function Verdict({ isCorrect }: { isCorrect: boolean }) {
 // only. Green and red mean right and wrong only (diets have their own colours).
 export function TestResultsTable({ rows, showsMarks = true }: { rows: TestRow[]; showsMarks?: boolean }) {
   return (
-    <table className="w-full border-collapse text-left text-[13px] text-[#18181b]">
+    <table className="w-full border-collapse text-left text-[15px] text-[#18181b]">
       <thead>
         <tr className="border-b border-[#dedee0] text-[#52525b]">
           <th className="px-[6px] py-[4px] font-medium">Dinosaure</th>
@@ -58,7 +58,7 @@ export function TestResultsTable({ rows, showsMarks = true }: { rows: TestRow[];
               <td className="px-[6px] py-[2px]"><DietBadge diet={String(row[PREDICTION_COLUMN] ?? "")} small /></td>
               <td className="px-[6px] py-[2px]"><DietBadge diet={String(row[LABEL_COLUMN] ?? "")} small /></td>
               {showsMarks && (
-                <td className="px-[6px] py-[2px] text-center text-[14px]">
+                <td className="px-[6px] py-[2px] text-center text-[16px]">
                   <Verdict isCorrect={isCorrect} />
                 </td>
               )}
@@ -159,7 +159,7 @@ export function TestCardWalkthrough({
           isRunning={isRunning}
           openProgram={
             treeNodes && (
-              <ModelTreeView nodes={treeNodes} {...treePath} />
+              <ModelTreeView isCompact maxScale={1.4} nodes={treeNodes} {...treePath} />
             )
           }
           row={row}
@@ -174,9 +174,7 @@ export function TestCardWalkthrough({
       </div>
       <div className="flex shrink-0 justify-center">
         <Button
-          className={`min-h-[50px] min-w-[320px] rounded-full border-2 border-[#006fee] px-[28px] text-[18px] font-semibold disabled:opacity-45 ${
-            nextAction.isMain ? "bg-[#006fee] text-white" : "bg-white text-[#0059c9]"
-          }`}
+          className={`min-w-[320px] ${nextAction.isMain ? PRIMARY_BUTTON_CLASS : SECONDARY_BUTTON_CLASS}`}
           isDisabled={isRunning && nextAction.isMain}
           onPress={nextAction.onPress}
         >

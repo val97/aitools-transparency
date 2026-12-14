@@ -140,7 +140,7 @@ export default function PreparedData({
         {view === "table" && (
           <section className="flex shrink-0 flex-col gap-[6px]" aria-label="Caractéristiques choisies">
             <div className="flex flex-wrap items-center gap-[10px]">
-              <p className="text-[15px] font-semibold text-[#2b1d14]">Caractéristiques choisies par l&apos;équipe :</p>
+              <p className="text-[16px] font-semibold text-[#2b1d14]">Caractéristiques choisies par l&apos;équipe :</p>
               {PREPARED_FEATURES.map((feature) => (
                 <span
                   key={feature}
@@ -176,7 +176,7 @@ export default function PreparedData({
 
         {view === "table" && (
           <div className="flex min-h-0 flex-1">
-            <div className="min-h-0 min-w-0 flex-1 overflow-auto rounded-[12px] border-[2.5px] border-[#2b1d14] bg-white">
+            <div className="min-h-0 min-w-0 flex-1 overflow-auto rounded-[12px] border-[2.5px] border-[#2b1d14] bg-white [&_table]:text-[16px] [&_td]:leading-[1.25] [&_td]:py-[clamp(4px,calc((100dvh-620px)/20),10px)]">
               {errorMessage ? (
                 <p className="p-[20px] text-[16px] text-[#b42318]">{errorMessage}</p>
               ) : (

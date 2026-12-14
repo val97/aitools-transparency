@@ -66,22 +66,23 @@ export function ClosedProgramRun({
   const name = String(row.nom ?? "");
   const diet = asDiet(answer);
   const isNarrow = Boolean(openProgram);
-  // On a small window the tree goes under the boxes, so they are lower.
-  const runHeight = isNarrow ? `${RUN_HEIGHT} max-[1099px]:h-[132px]` : RUN_HEIGHT;
+  // The tree stays between the boxes; only on a very narrow window (under 800 px)
+  // does it go under them, so they are lower.
+  const runHeight = isNarrow ? `${RUN_HEIGHT} max-[799px]:h-[132px]` : RUN_HEIGHT;
   const verdictColor = verdict === undefined || isRunning ? undefined : verdict ? RIGHT_COLOR : WRONG_COLOR;
   const cardClassName = `${RUN_BOX_CLASS} ${runHeight} gap-[6px] overflow-hidden border-[#006fee]`;
   const cardContent = features ? (
     <>
-      <p className={`truncate font-bold ${isNarrow ? "text-[17px]" : "text-[clamp(20px,1.8vw,34px)]"}`}>{name}</p>
+      <p className={`truncate font-bold ${isNarrow ? "text-[clamp(13px,1.4vw,20px)]" : "text-[clamp(20px,1.8vw,34px)]"}`}>{name}</p>
       <dl
         className={`grid grid-cols-[auto_1fr] leading-[1.45] ${
-          isNarrow ? "gap-x-[10px] text-[14px]" : "gap-x-[16px] text-[clamp(16px,1.25vw,24px)]"
+          isNarrow ? "items-baseline gap-x-[10px] gap-y-[3px] text-[clamp(14px,1.2vw,17px)]" : "gap-x-[16px] text-[clamp(16px,1.25vw,24px)]"
         }`}
       >
         {features.map((feature) => (
           <div className="contents" key={feature}>
             <dt className="text-[#52525b]">{splitFeatureName(feature).name}</dt>
-            <dd className="truncate font-semibold">{displayFeatureValue(feature, row[feature])}</dd>
+            <dd className={`font-semibold ${isNarrow ? "leading-[1.25]" : "truncate"}`}>{displayFeatureValue(feature, row[feature])}</dd>
           </div>
         ))}
       </dl>
@@ -94,7 +95,7 @@ export function ClosedProgramRun({
     <div
       className={`grid w-full items-center ${
         isNarrow
-          ? "h-full min-h-0 gap-[clamp(8px,1vw,18px)] max-[1099px]:grid-cols-[1fr_auto_1fr] max-[1099px]:grid-rows-[auto_minmax(0,1fr)] min-[1100px]:grid-cols-[262px_auto_minmax(0,1fr)_auto_226px] min-[1100px]:grid-rows-[minmax(0,1fr)]"
+          ? "h-full min-h-0 gap-[clamp(6px,1vw,18px)] max-[799px]:grid-cols-[1fr_auto_1fr] max-[799px]:grid-rows-[auto_minmax(0,1fr)] min-[800px]:grid-cols-[clamp(172px,19vw,290px)_auto_minmax(0,1fr)_auto_clamp(168px,17.5vw,260px)] min-[800px]:grid-rows-[minmax(0,1fr)]"
           : "shrink-0 grid-cols-[1fr_auto_1fr_auto_1fr] gap-[clamp(10px,1.5vw,24px)]"
       }`}
     >
@@ -119,11 +120,11 @@ export function ClosedProgramRun({
         {pile && <TravellingCard key={name} name={name} />}
       </span>
       {openProgram ? (
-        <div className="flex h-full min-h-0 min-w-0 max-[1099px]:order-last max-[1099px]:col-span-3">{openProgram}</div>
+        <div className="flex h-full min-h-0 min-w-0 max-[799px]:order-last max-[799px]:col-span-3">{openProgram}</div>
       ) : (
         <ProgramBox isRunning={isRunning} large />
       )}
-      <span className={isNarrow ? "flex max-[1099px]:hidden" : "flex"}>
+      <span className={isNarrow ? "flex max-[799px]:hidden" : "flex"}>
         <FlowArrow className="-rotate-90 scale-150" isOn={!isRunning} />
       </span>
       <div
@@ -144,7 +145,7 @@ export function ClosedProgramRun({
             </p>
             {verdictColor && (
               <p
-                className={`whitespace-nowrap font-semibold ${isNarrow ? "text-[15px]" : "text-[clamp(16px,1.25vw,22px)]"}`}
+                className={`font-semibold ${isNarrow ? "text-balance text-[15px] leading-[1.25]" : "whitespace-nowrap text-[clamp(16px,1.25vw,22px)]"}`}
                 style={{ color: verdictColor.text }}
               >
                 {verdict ? "✓ Le programme a juste" : "✗ Le programme se trompe"}

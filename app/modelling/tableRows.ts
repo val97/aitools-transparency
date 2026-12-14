@@ -12,8 +12,8 @@ export type PredictionTableRow = {
   régime_alimentaire_prédit?: string;
 } & Record<string, TableCellValue>;
 
-const LABEL_COLUMN = "régime_alimentaire";
-const PREDICTION_COLUMN = "régime_alimentaire_prédit";
+export const LABEL_COLUMN = "régime_alimentaire";
+export const PREDICTION_COLUMN = "régime_alimentaire_prédit";
 const labelledTrainingRowsCache = new Map<
   string,
   {

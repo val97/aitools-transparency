@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, type ReactNode, useEffect, useMemo, useState } from "react";
+import { Suspense, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Surface as HeroSurface, TextArea, Tooltip } from "@heroui/react";
@@ -20,7 +20,9 @@ import {
   showsSelectedFeaturesWithBlackBox,
   showsTrainingDataTables,
   useExperimentCondition,
+  dataExposure,
 } from "@/app/lib/experimentCondition";
+import { readPlace, savePlace } from "@/app/lib/studyPlace";
 import { readDinoLabels } from "@/app/lib/dinoLabels";
 import { dinoPictureSrc } from "@/app/lib/dinoPictures";
 import {
@@ -28,6 +30,8 @@ import {
   logScreen,
   logSort,
   markCollectionStepStart,
+  readExperimentCollection,
+  saveInsideAnswer,
   saveModelEnd,
   saveTrainedTree,
 } from "@/app/lib/experimentCollection";
@@ -41,15 +45,21 @@ import {
   useResolvedModelInput,
   type ModelInput,
 } from "./modelInputs";
-import { ClosedProgramAnswers } from "./ClosedProgramAnswers";
-import { collectionTreeFromWhiteBoxNodes, type FeatureGuess, ModelReveal, type ModelRevealStage } from "./ModelReveal";
+import { TrainingWalkthrough } from "./TrainingWalkthrough";
+import { FirstQuestion } from "./FirstQuestion";
+import { ProgramBox } from "@/app/components/ProgramPictures";
+import { TreeWalk } from "./TreeWalk";
+import { collectionTreeFromWhiteBoxNodes, Column } from "./ModelReveal";
 import { countPredictions, fitBlackBoxModel, PredictionTrainingTableOverlay } from "./PredictionTrainingTableOverlay";
 import { buildGreedyGiniTree, buildWhiteBoxPredictionRows } from "./whiteBoxTree";
 import { TrainingTableOverlay } from "./TrainingTableOverlay";
 import { markModelAsTrained, useModelTrainingResult, type ModelTrainingResult } from "./trainingState";
-import { compareCellValues, computeTrainingAccuracy, type PredictionTableRow, type TableCellValue } from "./tableRows";
+import { compareCellValues, computeTrainingAccuracy, LABEL_COLUMN, type PredictionTableRow, type TableCellValue } from "./tableRows";
 import { DietTag } from "@/app/components/DietTag";
-import { PAGE_BACKGROUND_CLASS } from "@/app/lib/uiStyle";
+import { STUDY_PAGE_CLASS, StudyFrame } from "@/app/components/StudyFrame";
+import { PAGE_BACKGROUND_CLASS, PRIMARY_BUTTON_CLASS, RIGHT_COLOR, SECONDARY_BUTTON_CLASS } from "@/app/lib/uiStyle";
+import { TourTipContent } from "../components/TourTip";
+import { isGuidedCondition } from "../components/StepBridge";
 
 type ModelCardProps = {
   isTrained: boolean;
@@ -83,29 +93,24 @@ type ModellingTutorialStep =
 
 const TRAINING_CARD_HINT =
   "Le programme reçoit les données que vous avez préparées. Le vrai régime alimentaire sert UNIQUEMENT de correction, pour savoir si les dinosaures sont bien classés.";
-// C4/C5: nobody prepared the data themselves.
-// Neutral wording (adult version): no "learn", "know" or "rule", like the paper sheets.
-const PREPARED_DATA_TRAINING_CARD_HINT =
-  "Le programme reçoit les données préparées par les archéologues : pour chaque dinosaure, ses caractéristiques et son régime alimentaire.";
-const FEATURE_GUESS_PROMPT =
-  "Vous ne pouvez pas voir l'intérieur du programme. Regardez ses réponses dans le tableau : selon vous, quelles caractéristiques utilise-t-il pour décider ?";
-
+// C4 to C7. Also written in the saved data, above the answer.
+const INSIDE_PROMPT = "À votre avis, que se passe-t-il à l'intérieur du programme ?";
 const BLACK_BOX_REFLECTION_PROMPT =
   "Vous ne pouvez pas voir exactement comment le programme différencie herbivores et carnivores, mais essayez de le deviner. Regardez ses réponses : selon vous, quelles caractéristiques a-t-il utilisées ? Expliquez votre raisonnement. Si c'est trop difficile, expliquez aussi pourquoi.";
 
-// C5 and C6 tell the model phase as a story: guess what the program uses,
-// see the real tree, then see why its questions were picked.
-const MODEL_REVEAL_PAGES: Record<ModelRevealStage, { step: string; title: string; text: string }> = {
-  rules: {
-    step: "Partie 2 sur 3",
-    title: "Comment le programme décide",
-    text: "Voici l'intérieur du programme : un arbre de questions. Pour un dinosaure, le programme pose la question du haut, suit la réponse (oui ou non) jusqu'à la question suivante, et ainsi de suite jusqu'à sa réponse, en bas.",
-  },
+// C5 and C6 tell the model phase as a story: imagine the inside, choose the
+// first question like the program has to (and meet the Gini number), then see
+// the whole tree.
+const MODEL_REVEAL_PAGES: Record<"rules" | "gini", { step: string; title: string; text: string }> = {
   gini: {
+    step: "Partie 2 sur 3",
+    title: "Quelle question poser en premier ?",
+    text: "Pour décider, le programme pose des questions. Une bonne question fait deux groupes peu mélangés. Cliquez sur celle que vous poseriez.",
+  },
+  rules: {
     step: "Partie 3 sur 3",
-    title: "Pourquoi ces questions ?",
-    // The calculations only: the page does not say how the questions were chosen.
-    text: "Pendant l'entraînement, plusieurs questions étaient possibles à chaque endroit de l'arbre. Cliquez sur une question de l'arbre : à droite, vous voyez les questions possibles à cet endroit, les deux groupes de dinosaures que chacune fait, et leur impureté de Gini.",
+    title: "Comment le programme décide",
+    text: "Après chaque question, le programme refait son calcul avec les dinosaures qui restent : les nombres peuvent donc changer. Suivez le dinosaure jusqu'à sa réponse.",
   },
 };
 
@@ -113,7 +118,7 @@ const MODEL_REVEAL_PAGES: Record<ModelRevealStage, { step: string; title: string
 const CLOSED_ANSWERS_PAGE = {
   step: "Partie 2 sur 2",
   title: "Les réponses du programme, une par une",
-  text: "Le programme reste fermé. Cliquez sur les dinosaures à droite : chacun passe dans le programme, et vous voyez sa réponse.",
+  text: "Le programme reste fermé. Les dinosaures de l'entraînement y passent un par un.",
 };
 
 function TutorialBackdrop({ onDismiss }: { onDismiss: () => void }) {
@@ -150,18 +155,28 @@ function ModellingTutorialTarget({
         />
       </div>
       <TutorialBackdrop onDismiss={onDismiss} />
-      <Tooltip.Content
-        className="z-[90] w-[360px] max-w-[360px] break-normal rounded-[14px] border border-[#dedee0] bg-white px-[14px] py-[12px] text-[15px] font-semibold leading-[1.35] text-[#24324a] shadow-[0_12px_28px_rgba(0,0,0,0.18)]"
+      <TourTipContent
+        label={label}
+        onDismiss={onDismiss}
         placement={placement}
-        showArrow
-        onClick={onDismiss}
-      >
-        <Tooltip.Arrow className="text-white [&_[data-slot=overlay-arrow]]:fill-white [&_[data-slot=overlay-arrow]]:stroke-[#dedee0]" />
-        <p>{label}</p>
-      </Tooltip.Content>
+        plainClassName="w-[360px] max-w-[360px] rounded-[14px] px-[14px] py-[12px] text-[15px] font-semibold"
+      />
     </Tooltip.Root>
   );
 }
+
+// The training page's line (C1 to C3).
+const TRAINING_PAGE_TEXT =
+  "Le programme reçoit les données d'entraînement. Cliquez sur «\u00a0Entraîner\u00a0» pour lancer l'entraînement, puis sur «\u00a0Suite\u00a0».";
+
+// C4 to C7: the page says what to do and what the numbers are, instead of small
+// bubbles to click away. Neutral wording: no "learn", "know" or "rule", like the
+// paper sheets.
+const MIN_TRAINING_MS = 1800;
+const GUIDED_TRAINING_TEXT =
+  "Les données préparées sont maintenant données au programme : c'est l'entraînement. Lancez-le, puis regardez ce qu'il répond.";
+const GUIDED_TRAINED_TEXT =
+  "Voici les réponses du programme pour les 10 dinosaures d'entraînement.";
 
 function Surface({ children, className = "", variant = "secondary" }: SurfaceProps) {
   const surfaceColor = variant === "tertiary" ? "bg-[#eaeaea]" : "bg-[#f4f5f7]";
@@ -181,13 +196,11 @@ function TrainingDataCard({
   displayFeatures,
   modelInput,
   onInspectTable,
-  tutorialHint = TRAINING_CARD_HINT,
   tutorialStep = null,
   onTutorialDismiss = () => {},
 }: {
   condition: ModellingCondition;
   displayFeatures?: string[];
-  tutorialHint?: string;
   modelInput: ModelInput;
   onInspectTable?: () => void;
   tutorialStep?: ModellingTutorialStep;
@@ -241,7 +254,7 @@ function TrainingDataCard({
   if (tutorialStep === "training-card") {
     return (
       <ModellingTutorialTarget
-        label={tutorialHint}
+        label={TRAINING_CARD_HINT}
         onDismiss={onTutorialDismiss}
         placement="bottom"
       >
@@ -254,6 +267,10 @@ function TrainingDataCard({
 }
 
 function BlackBoxedModel({ isTrained, isDisabled = false, isTraining = false, onTrain }: ModelCardProps) {
+  // C4 to C7: a darker blue, easier to read.
+  const startClassName = isGuidedCondition(useExperimentCondition())
+    ? "bg-[#006fee] text-white hover:bg-[#0059c9]"
+    : "bg-[#0485f7] text-white hover:bg-[#006fee]";
   const gearClassName = `absolute size-[20px] text-[#18181b] ${isTraining ? "animate-spin" : ""}`;
 
   return (
@@ -269,7 +286,7 @@ function BlackBoxedModel({ isTrained, isDisabled = false, isTraining = false, on
         className={`min-h-[40px] rounded-full px-[16px] text-[14px] font-medium ${
           isTrained || isTraining
             ? "border border-[#dedee0] bg-white text-[#18181b]"
-            : "bg-[#0485f7] text-white hover:bg-[#006fee]"
+            : startClassName
         }`}
         isDisabled={isDisabled}
         onPress={onTrain}
@@ -377,11 +394,11 @@ function ModelSummary({
 
 function formatCellValue(value: TableCellValue) {
   if (value === true || value === "True" || value === "true") {
-    return "vrai";
+    return "oui";
   }
 
   if (value === false || value === "False" || value === "false") {
-    return "faux";
+    return "non";
   }
 
   return String(value ?? "");
@@ -389,80 +406,6 @@ function formatCellValue(value: TableCellValue) {
 
 function DietBadge({ diet }: { diet: string }) {
   return <DietTag diet={diet} size="sm" />;
-}
-
-function formatFeatureGuess(guess: FeatureGuess) {
-  return [
-    FEATURE_GUESS_PROMPT,
-    `Caractéristiques choisies: ${guess.features.join(", ")}`,
-    `La plus importante: ${guess.mostImportant}`,
-  ].join("\n");
-}
-
-// C4 and C5: instead of a free answer, students tick the features they think
-// the closed model uses and pick the most important one.
-function FeatureGuessForm({
-  features,
-  guess,
-  isLocked,
-  onChange,
-}: {
-  features: string[];
-  guess: FeatureGuess;
-  isLocked: boolean;
-  onChange: (guess: FeatureGuess) => void;
-}) {
-  // Each change is logged, so the log shows how the guess was built.
-  const toggleFeature = (feature: string) => {
-    const isTicked = guess.features.includes(feature);
-    const nextFeatures = isTicked
-      ? guess.features.filter((current) => current !== feature)
-      : features.filter((current) => current === feature || guess.features.includes(current));
-
-    logAction(`${isTicked ? "guess_unticked" : "guess_ticked"}:${feature}`);
-    onChange({
-      ...guess,
-      features: nextFeatures,
-      mostImportant: nextFeatures.includes(guess.mostImportant) ? guess.mostImportant : "",
-    });
-  };
-
-  return (
-    <div className="flex flex-col gap-[10px] rounded-[20px] bg-white px-[18px] py-[14px] text-[14px] text-[#18181b]">
-      <p className="font-semibold">1. Cochez les caractéristiques qu&apos;il utilise selon vous :</p>
-      <div className="grid grid-cols-2 gap-[6px]">
-        {features.map((feature) => (
-          <label key={feature} className="flex min-h-[32px] cursor-pointer items-center gap-[8px] rounded-[10px] bg-[#f5f5f5] px-[10px]">
-            <input
-              type="checkbox"
-              className="size-[16px] accent-[#006fee]"
-              checked={guess.features.includes(feature)}
-              disabled={isLocked}
-              onChange={() => toggleFeature(feature)}
-            />
-            {feature}
-          </label>
-        ))}
-      </div>
-      <label className="flex items-center gap-[10px]">
-        <span className="font-semibold">2. La plus importante :</span>
-        <select
-          className="min-h-[32px] flex-1 rounded-[10px] border border-[#c9c9cf] bg-white px-[8px]"
-          value={guess.mostImportant}
-          disabled={isLocked || guess.features.length === 0}
-          onChange={(event) => {
-            logAction(`guess_most_important:${event.target.value}`);
-            onChange({ ...guess, mostImportant: event.target.value });
-          }}
-        >
-          <option value="">Choisir…</option>
-          {guess.features.map((feature) => (
-            <option key={feature} value={feature}>{feature}</option>
-          ))}
-        </select>
-      </label>
-    </div>
-  );
 }
 
 // Geological periods, oldest first, so sorting "période" follows time
@@ -507,12 +450,12 @@ function SortableHeader({
 
   return (
     <th
-      className="px-[8px] py-[4px] font-medium"
+      className="px-[8px] font-medium"
       aria-sort={isSorted ? sortConfig.direction : "none"}
     >
       <button
         type="button"
-        className="flex cursor-pointer items-center gap-[6px] whitespace-nowrap text-left font-medium hover:text-[#18181b]"
+        className="flex min-h-[28px] cursor-pointer items-center gap-[6px] whitespace-nowrap text-left font-medium hover:text-[#18181b]"
         title="Cliquer pour trier"
         onClick={() => onSort(column)}
       >
@@ -566,16 +509,18 @@ function TrainingOutputsTable({
     });
   };
 
+  const rightCount = rows.filter((row) => row[LABEL_COLUMN] === row[PREDICTION_COLUMN]).length;
+
   return (
-    <section
-      className="flex min-w-0 flex-1 flex-col gap-[8px] rounded-[24px] bg-white px-[20px] py-[16px] shadow-[0_2px_8px_rgba(0,0,0,0.06),0_-6px_12px_rgba(0,0,0,0.03),0_14px_28px_rgba(0,0,0,0.08)]"
-      aria-label="Réponses du programme"
+    <Column
+      title={
+        <span className="text-[19px] font-bold" style={{ color: RIGHT_COLOR.text }}>
+          ✓ {rightCount} réponses justes sur {rows.length}
+        </span>
+      }
     >
-      <h2 className="text-[16px] font-semibold leading-[1.4] text-black">
-        Voici ce que le programme répond pour chaque dinosaure d&apos;entraînement :
-      </h2>
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-[13px] text-[#18181b] [&_td_span]:min-h-[26px]">
+        <table className="w-full border-collapse whitespace-nowrap text-left text-[13px] text-[#18181b] [&_td_span]:min-h-[26px]">
           <thead>
             <tr className="border-b border-[#dedee0] text-[#52525b]">
               <SortableHeader column="nom" label="nom" sortConfig={sortConfig} onSort={updateSort} />
@@ -612,7 +557,7 @@ function TrainingOutputsTable({
           </tbody>
         </table>
       </div>
-    </section>
+    </Column>
   );
 }
 
@@ -655,22 +600,35 @@ function ModellingPageContent() {
   const selectedFeatures = useSelectedFeatures();
   const [tableOverlay, setTableOverlay] = useState<TableOverlayState>(null);
   const [isInstructionsOpen, setIsInstructionsOpen] = useState(true);
+  // C4 to C7: the page says it all, so the instructions only open when asked for.
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [blackBoxReflection, setBlackBoxReflection] = useState("");
-  const [featureGuess, setFeatureGuess] = useState<FeatureGuess>({ features: [], mostImportant: "" });
+  // C4 to C7: the typed answer. Once saved it is locked, also after a reload:
+  // what they see next must not change it.
+  const [savedInsideAnswer, setSavedInsideAnswer] = useState(() => {
+    const saved = readExperimentCollection().BBModellingAnswers ?? "";
+
+    return saved.startsWith(`${INSIDE_PROMPT}\n`) ? saved.slice(INSIDE_PROMPT.length + 1) : "";
+  });
+  const [insideAnswer, setInsideAnswer] = useState(savedInsideAnswer);
+  const isInsideAnswerLocked = savedInsideAnswer !== "";
   const [isBlackBoxTraining, setIsBlackBoxTraining] = useState(false);
   const [blackBoxTrainingError, setBlackBoxTrainingError] = useState<string | null>(null);
   const [tutorialStep, setTutorialStep] = useState<ModellingTutorialStep>(null);
   const [hasStartedTutorial, setHasStartedTutorial] = useState(false);
-  const [modelPage, setModelPage] = useState<"guess" | ModelRevealStage | "answers">("guess");
-  const [hasOpenedModel, setHasOpenedModel] = useState(false);
-  // C4/C7: the guess is locked once they move on, like C5/C6 once the model is opened.
-  const [hasOpenedAnswers, setHasOpenedAnswers] = useState(false);
-  // C5/C6 Gini page: "Suite" waits until a second question has been opened.
-  const [hasOpenedOtherQuestion, setHasOpenedOtherQuestion] = useState(false);
-  // C4/C7 answers page: "Suite" waits until a second dinosaur has been picked.
-  const [hasPickedOtherDino, setHasPickedOtherDino] = useState(false);
-  const [isOutputsPageOpen, setIsOutputsPageOpen] = useState(false);
+  const [modelPage, setModelPage] = useState<"guess" | "rules" | "gini" | "answers">(() => readPlace("modelPage") ?? "guess");
+  // C5/C6: the question the group would ask first.
+  const [firstQuestion, setFirstQuestion] = useState<string | null>(() => readPlace("firstQuestion") ?? null);
+  // C4/C7 answers page: "Suite" comes once every dinosaur has passed.
+  const [hasSeenAllAnswers, setHasSeenAllAnswers] = useState(() => readPlace("hasSeenAllAnswers") ?? false);
+  const finishAnswers = useCallback(() => {
+    setHasSeenAllAnswers(true);
+    savePlace("hasSeenAllAnswers", true);
+  }, []);
+  const [isOutputsPageOpen, setIsOutputsPageOpen] = useState(() => readPlace("modelPage") !== undefined);
   const showOutputs = showsTrainingOutputs(experimentCondition);
+  // C5 and C7 never saw the prepared data: no values beside the answers either.
+  const hidesData = dataExposure(experimentCondition) === "hidden";
   const showTables = showsTrainingDataTables(experimentCondition);
   const revealsModel = revealsModelAfterPredicting(experimentCondition);
   // C4/C7 get one page with the program still closed, matching C5/C6's extra pages.
@@ -690,6 +648,13 @@ function ModellingPageContent() {
           : showOutputs && isOutputsPageOpen
             ? "model_guess"
             : "model_training";
+
+  // A reload brings the group back to the same page.
+  useEffect(() => {
+    if (showOutputs && isOutputsPageOpen) {
+      savePlace("modelPage", modelPage);
+    }
+  }, [isOutputsPageOpen, modelPage, showOutputs]);
 
   useEffect(() => {
     if (resolvedCondition) {
@@ -746,11 +711,14 @@ function ModellingPageContent() {
     setTutorialStep(null);
     setHasStartedTutorial(false);
     setIsInstructionsOpen(true);
+    setIsHelpOpen(true);
   };
   const closeInstructions = () => {
     setIsInstructionsOpen(false);
+    setIsHelpOpen(false);
 
-    if (!hasStartedTutorial) {
+    // C1 to C3 only: in C4 to C7 the page's line says it.
+    if (!hasStartedTutorial && !isGuidedCondition(experimentCondition)) {
       setTutorialStep("training-card");
       setHasStartedTutorial(true);
     }
@@ -794,51 +762,57 @@ function ModellingPageContent() {
     setBlackBoxTrainingError(null);
 
     try {
-      const result = buildsHiddenGiniTree(experimentCondition)
-        ? await fitHiddenGiniTree(modelInput)
-        : await fitBlackBoxModel(modelInput);
+      const [result] = await Promise.all([
+        buildsHiddenGiniTree(experimentCondition) ? fitHiddenGiniTree(modelInput) : fitBlackBoxModel(modelInput),
+        // C4 to C7: the gears turn for a moment, then the answers come by themselves.
+        new Promise((resolve) => window.setTimeout(resolve, showOutputs ? MIN_TRAINING_MS : 0)),
+      ]);
 
       markModelAsTrained(result, condition);
+      setIsOutputsPageOpen(showOutputs);
     } catch (error) {
       setBlackBoxTrainingError(error instanceof Error ? error.message : "Une erreur est survenue.");
     } finally {
       setIsBlackBoxTraining(false);
     }
   };
-  const isBlackBoxReflectionComplete = showOutputs
-    ? featureGuess.features.length > 0 && featureGuess.mostImportant !== ""
-    : blackBoxReflection.trim().length > 0;
+  const isBlackBoxReflectionComplete = (showOutputs ? insideAnswer : blackBoxReflection).trim().length > 0;
+  const lockInsideAnswer = () => {
+    if (!isInsideAnswerLocked) {
+      setSavedInsideAnswer(insideAnswer.trim());
+      setInsideAnswer(insideAnswer.trim());
+      saveInsideAnswer([INSIDE_PROMPT, insideAnswer.trim()].join("\n"));
+    }
+  };
   const revealedTree = trainingResult?.whiteBoxTree;
-  const canRevealModel = revealsModel && isBlackBoxReflectionComplete && Boolean(revealedTree?.length);
   const openModel = () => {
     if (revealedTree) {
       saveTrainedTree(collectionTreeFromWhiteBoxNodes(revealedTree));
     }
 
-    setHasOpenedModel(true);
-    setModelPage("rules");
+    lockInsideAnswer();
+    setModelPage("gini");
   };
   const openAnswers = () => {
-    setHasOpenedAnswers(true);
+    lockInsideAnswer();
     setModelPage("answers");
   };
   const canGoToEvaluation =
     isTrained &&
     (condition !== "BB" || isBlackBoxReflectionComplete) &&
     (revealsModel
-      ? modelPage === "gini" && hasOpenedOtherQuestion
+      ? modelPage === "rules"
       : showsClosedAnswers
-        ? modelPage === "answers" && hasPickedOtherDino
+        ? modelPage === "answers" && hasSeenAllAnswers
         : true);
   const goToEvaluation = () => {
     saveModelEnd(
       condition !== "BB"
         ? null
         : showOutputs
-          ? formatFeatureGuess(featureGuess)
+          ? [INSIDE_PROMPT, insideAnswer].join("\n")
           : [BLACK_BOX_REFLECTION_PROMPT, blackBoxReflection].join("\n"),
       modelTrainingAccuracyPercent(trainingResult),
-      showOutputs ? featureGuess : null,
     );
     router.push("/evaluation");
   };
@@ -853,7 +827,7 @@ function ModellingPageContent() {
     );
   }
 
-  const instructionsOverlay = isInstructionsOpen && (
+  const instructionsOverlay = (isGuidedCondition(experimentCondition) ? isHelpOpen : isInstructionsOpen) && (
     <ActivityInstructionsOverlay
       title="Consignes"
       onClose={closeInstructions}
@@ -865,53 +839,48 @@ function ModellingPageContent() {
 
   if (showOutputs && isOutputsPageOpen && modelPage === "guess" && trainingResult?.predictionRows) {
     return (
-      <div
-        className={`relative flex h-dvh w-full items-center justify-center overflow-hidden p-[40px] text-[#18181b] ${PAGE_BACKGROUND_CLASS}`}
-      >
-        <ActivityInstructionsButton onPress={openInstructions} />
-        <Surface className="relative flex h-full w-full max-w-[1351px] flex-col gap-[16px] p-[32px]">
-          <div className="w-full text-black">
-            <p className="text-[14px] font-medium text-[#52525b]">{revealsModel ? "Partie 1 sur 3" : "Partie 1 sur 2"}</p>
-            <h1 className="text-[24px] font-bold leading-[1.34]">Comment le programme décide-t-il ? Votre estimation</h1>
-            <p className="mt-[6px] w-full text-[16px] leading-[1.5]">{FEATURE_GUESS_PROMPT}</p>
-          </div>
-          <div className="flex min-h-0 w-full flex-1 items-stretch gap-[20px]">
-            <TrainingOutputsTable rows={trainingResult.predictionRows} features={modelInput.features} />
-            <section className="flex w-[420px] shrink-0 flex-col gap-[12px]">
-              <FeatureGuessForm
-                features={modelInput.features}
-                guess={featureGuess}
-                isLocked={hasOpenedModel || hasOpenedAnswers}
-                onChange={setFeatureGuess}
-              />
+      <div className={STUDY_PAGE_CLASS}>
+        <ActivityInstructionsButton onPress={openInstructions} progress={revealsModel ? "Partie 1 sur 3" : "Partie 1 sur 2"} step={3} />
+        <StudyFrame
+          text="Le programme est entraîné. Voici ce qu'il répond pour les 10 dinosaures d'entraînement."
+          title="Les réponses du programme"
+        >
+          <div className="flex min-h-0 w-full flex-1 items-stretch gap-[24px]">
+            <TrainingOutputsTable rows={trainingResult.predictionRows} features={hidesData ? [] : modelInput.features} />
+            {/* A free answer. No features to tick: they would suggest it. */}
+            <section className="flex w-[340px] shrink-0 flex-col gap-[16px]">
+              <ProgramBox isRunning={false} large />
+              <label className="flex min-h-0 flex-1 flex-col gap-[10px]">
+                <span className="text-pretty text-[19px] font-semibold leading-[1.4]">{INSIDE_PROMPT}</span>
+                <textarea
+                  className={`min-h-[96px] w-full flex-1 resize-none rounded-[14px] border-2 px-[14px] py-[12px] text-[16px] leading-[1.5] text-[#18181b] outline-none placeholder:text-[#71717a] ${
+                    isInsideAnswerLocked
+                      ? "border-transparent bg-[#f6f1e7]"
+                      : "border-[#a9c8f5] bg-white focus:border-[#006fee]"
+                  }`}
+                  onChange={(event) => setInsideAnswer(event.target.value)}
+                  placeholder="Écrivez votre réponse ici…"
+                  readOnly={isInsideAnswerLocked}
+                  value={insideAnswer}
+                />
+              </label>
             </section>
           </div>
           <div className="flex justify-between">
-            <Button
-              className="min-h-[40px] rounded-[22px] border border-[#dedee0] bg-white px-[18px] text-[15px] font-medium text-[#18181b]"
-              onPress={() => setIsOutputsPageOpen(false)}
-            >
+            <Button className={SECONDARY_BUTTON_CLASS} onPress={() => setIsOutputsPageOpen(false)}>
               Retour
             </Button>
             {revealsModel ? (
-              <Button
-                className="min-h-[40px] rounded-[22px] bg-[#006fee] px-[18px] text-[15px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-45"
-                isDisabled={!canRevealModel}
-                onPress={openModel}
-              >
-                {hasOpenedModel ? "Revoir l'intérieur du programme" : "Voir l'intérieur du programme"}
+              <Button className={PRIMARY_BUTTON_CLASS} isDisabled={!revealedTree?.length || !isBlackBoxReflectionComplete} onPress={openModel}>
+                Voir l&apos;intérieur du programme
               </Button>
             ) : (
-              <Button
-                className="min-h-[40px] rounded-[22px] bg-[#006fee] px-[18px] text-[15px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-45"
-                isDisabled={!isBlackBoxReflectionComplete}
-                onPress={openAnswers}
-              >
+              <Button className={PRIMARY_BUTTON_CLASS} isDisabled={!isBlackBoxReflectionComplete} onPress={openAnswers}>
                 Suite
               </Button>
             )}
           </div>
-        </Surface>
+        </StudyFrame>
         {instructionsOverlay}
       </div>
     );
@@ -919,132 +888,97 @@ function ModellingPageContent() {
 
   if (modelPage === "answers" && trainingResult?.predictionRows) {
     return (
-      <div
-        className={`relative flex h-dvh w-full items-center justify-center overflow-hidden p-[40px] text-[#18181b] ${PAGE_BACKGROUND_CLASS}`}
-      >
-        <ActivityInstructionsButton onPress={openInstructions} />
-        <Surface className="relative flex h-full w-full max-w-[1351px] flex-col gap-[16px] p-[32px]">
-          <div className="w-full text-black">
-            <p className="text-[14px] font-medium text-[#52525b]">{CLOSED_ANSWERS_PAGE.step}</p>
-            <h1 className="text-[24px] font-bold leading-[1.34]">{CLOSED_ANSWERS_PAGE.title}</h1>
-            <p className="mt-[6px] w-full text-[16px] leading-[1.5]">{CLOSED_ANSWERS_PAGE.text}</p>
-          </div>
-          <ClosedProgramAnswers
+      <div className={STUDY_PAGE_CLASS}>
+        <ActivityInstructionsButton onPress={openInstructions} progress={CLOSED_ANSWERS_PAGE.step} step={3} />
+        <StudyFrame text={CLOSED_ANSWERS_PAGE.text} title={CLOSED_ANSWERS_PAGE.title}>
+          <TrainingWalkthrough
             rows={trainingResult.predictionRows}
-            features={modelInput.features}
-            studentGuess={featureGuess}
-            onOtherDinoPicked={() => setHasPickedOtherDino(true)}
-          />
-          <div className="flex justify-between">
-            <Button
-              className="min-h-[40px] rounded-[22px] border border-[#dedee0] bg-white px-[18px] text-[15px] font-medium text-[#18181b]"
-              onPress={() => setModelPage("guess")}
-            >
-              Retour
-            </Button>
-            <div className="flex items-center gap-[12px]">
-              {!hasPickedOtherDino && (
-                <p className="text-[14px] font-medium text-[#52525b]">
-                  Cliquez sur un autre dinosaure pour continuer.
-                </p>
-              )}
-              <Button
-                className="min-h-[40px] rounded-[22px] bg-[#006fee] px-[18px] text-[15px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-45"
-                isDisabled={!canGoToEvaluation}
-                onPress={goToEvaluation}
-              >
+            features={hidesData ? undefined : modelInput.features}
+            hasFinished={hasSeenAllAnswers}
+            onFinish={finishAnswers}
+            back={
+              <Button className={SECONDARY_BUTTON_CLASS} onPress={() => setModelPage("guess")}>
+                Retour
+              </Button>
+            }
+            next={
+              <Button className={PRIMARY_BUTTON_CLASS} isDisabled={!canGoToEvaluation} onPress={goToEvaluation}>
                 Suite
               </Button>
-            </div>
-          </div>
-        </Surface>
-        {instructionsOverlay}
-      </div>
-    );
-  }
-
-  if ((modelPage === "rules" || modelPage === "gini") && revealedTree && trainingResult?.predictionRows) {
-    const pageText = MODEL_REVEAL_PAGES[modelPage];
-
-    return (
-      <div
-        className={`relative flex h-dvh w-full items-center justify-center overflow-hidden p-[40px] text-[#18181b] ${PAGE_BACKGROUND_CLASS}`}
-      >
-        <ActivityInstructionsButton onPress={openInstructions} />
-        <Surface className="relative flex h-full w-full max-w-[1351px] flex-col gap-[16px] p-[32px]">
-          <div className="w-full text-black">
-            <p className="text-[14px] font-medium text-[#52525b]">{pageText.step}</p>
-            <h1 className="text-[24px] font-bold leading-[1.34]">{pageText.title}</h1>
-            <p className="mt-[6px] w-full text-[16px] leading-[1.5]">{pageText.text}</p>
-          </div>
-          <ModelReveal
-            key={modelPage}
-            nodes={revealedTree}
-            rows={trainingResult.predictionRows}
-            features={modelInput.features}
-            stage={modelPage}
-            studentGuess={featureGuess}
-            onOtherQuestionOpened={() => setHasOpenedOtherQuestion(true)}
+            }
           />
-          <div className="flex justify-between">
-            <Button
-              className="min-h-[40px] rounded-[22px] border border-[#dedee0] bg-white px-[18px] text-[15px] font-medium text-[#18181b]"
-              onPress={() => setModelPage(modelPage === "gini" ? "rules" : "guess")}
-            >
-              Retour
-            </Button>
-            {modelPage === "rules" ? (
-              <Button
-                className="min-h-[40px] rounded-[22px] bg-[#006fee] px-[18px] text-[15px] font-medium text-white"
-                onPress={() => setModelPage("gini")}
-              >
-                Pourquoi ces questions ?
-              </Button>
-            ) : (
-              <div className="flex items-center gap-[12px]">
-                {!hasOpenedOtherQuestion && (
-                  <p className="text-[14px] font-medium text-[#52525b]">
-                    Cliquez sur une autre question de l&apos;arbre pour continuer.
-                  </p>
-                )}
-                <Button
-                  className="min-h-[40px] rounded-[22px] bg-[#006fee] px-[18px] text-[15px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-45"
-                  isDisabled={!canGoToEvaluation}
-                  onPress={goToEvaluation}
-                >
-                  Suite
-                </Button>
-              </div>
-            )}
-          </div>
-        </Surface>
+        </StudyFrame>
         {instructionsOverlay}
       </div>
     );
   }
 
-  return (
-    <div
-      className={`relative flex min-h-dvh w-full items-center justify-center overflow-hidden p-[40px] text-[#18181b] ${PAGE_BACKGROUND_CLASS}`}
-    >
-      <ActivityInstructionsButton onPress={openInstructions} />
-      <Surface
-        className="relative flex min-h-[calc(100dvh-80px)] w-full max-w-[1351px] flex-col justify-center gap-[21px] p-[40px]"
-      >
-        <main className="relative flex w-full flex-col justify-center gap-[21px]">
-          <div className="w-full text-black">
-            <h1 className="text-[24px] font-bold leading-[1.34]">
-              Entraînement du programme
-            </h1>
-            <p className="mt-[9px] w-full text-[16px] leading-[1.5]">
-              Le programme reçoit les données d&apos;entraînement. Cliquez sur «&nbsp;Entraîner&nbsp;» pour
-              lancer l&apos;entraînement, puis sur «&nbsp;Suite&nbsp;».
-            </p>
-          </div>
+  if (modelPage === "rules" && revealedTree && trainingResult?.predictionRows) {
+    return (
+      <div className={STUDY_PAGE_CLASS}>
+        <ActivityInstructionsButton onPress={openInstructions} progress={MODEL_REVEAL_PAGES.rules.step} step={3} />
+        <StudyFrame text={MODEL_REVEAL_PAGES.rules.text} title={MODEL_REVEAL_PAGES.rules.title}>
+          <TreeWalk
+            rows={trainingResult.predictionRows}
+            nodes={revealedTree}
+            back={
+              <Button className={SECONDARY_BUTTON_CLASS} onPress={() => setModelPage("gini")}>
+                Retour
+              </Button>
+            }
+            next={
+              <Button className={PRIMARY_BUTTON_CLASS} onPress={goToEvaluation}>
+                Suite
+              </Button>
+            }
+          />
+        </StudyFrame>
+        {instructionsOverlay}
+      </div>
+    );
+  }
+
+  if (modelPage === "gini" && revealedTree?.length && trainingResult?.predictionRows) {
+    return (
+      <div className={STUDY_PAGE_CLASS}>
+        <ActivityInstructionsButton onPress={openInstructions} progress={MODEL_REVEAL_PAGES.gini.step} step={3} />
+        <StudyFrame text={MODEL_REVEAL_PAGES.gini.text} title={MODEL_REVEAL_PAGES.gini.title}>
+          <FirstQuestion
+            root={revealedTree.find((node) => node.id === "root") ?? revealedTree[0]}
+            features={modelInput.features}
+            choice={firstQuestion}
+            onChoose={(feature) => {
+              setFirstQuestion(feature);
+              savePlace("firstQuestion", feature);
+            }}
+            back={
+              <Button className={SECONDARY_BUTTON_CLASS} onPress={() => setModelPage("guess")}>
+                Retour
+              </Button>
+            }
+            next={
+              <Button
+                className={PRIMARY_BUTTON_CLASS}
+                isDisabled={firstQuestion === null}
+                onPress={() => setModelPage("rules")}
+              >
+                Voir toutes les questions
+              </Button>
+            }
+          />
+        </StudyFrame>
+        {instructionsOverlay}
+      </div>
+    );
+  }
+
+  const trainingPageBody = (
+    <>
 
           <section className={`flex w-full items-center justify-center overflow-x-auto py-[18px]`} aria-label="Programme à entraîner">
             <div className="flex min-w-max items-center justify-center">
-              <div className="w-[545px] shrink-0">
+              {/* C4 to C7: narrower on small windows, so the three cards fit side by side. */}
+              <div className={`shrink-0 ${showOutputs ? "w-[clamp(400px,34vw,545px)]" : "w-[545px]"}`}>
                 <TrainingDataCard
                   condition={condition}
                   displayFeatures={trainingDataFeatures}
@@ -1057,7 +991,6 @@ function ModellingPageContent() {
                         }
                       : undefined
                   }
-                  tutorialHint={showOutputs ? PREPARED_DATA_TRAINING_CARD_HINT : TRAINING_CARD_HINT}
                   tutorialStep={tutorialStep}
                   onTutorialDismiss={advanceTutorial}
                 />
@@ -1141,8 +1074,31 @@ function ModellingPageContent() {
               Suite
             </Button>
           </div>
-        </main>
-      </Surface>
+    </>
+  );
+
+  return (
+    <div className={showOutputs ? STUDY_PAGE_CLASS : `relative flex min-h-dvh w-full items-center justify-center overflow-hidden p-[40px] text-[#18181b] ${PAGE_BACKGROUND_CLASS}`}>
+      <ActivityInstructionsButton onPress={openInstructions} step={3} />
+      {showOutputs ? (
+        <StudyFrame
+          fill={false}
+          text={isTrained ? GUIDED_TRAINED_TEXT : GUIDED_TRAINING_TEXT}
+          title="Entraînement du programme"
+        >
+          {trainingPageBody}
+        </StudyFrame>
+      ) : (
+        <Surface className="relative flex min-h-[calc(100dvh-80px)] w-full max-w-[1351px] flex-col justify-center gap-[21px] p-[40px]">
+          <main className="relative flex w-full flex-col justify-center gap-[21px]">
+            <div className="w-full text-black">
+              <h1 className="text-[24px] font-bold leading-[1.34]">Entraînement du programme</h1>
+              <p className="mt-[9px] w-full text-[16px] leading-[1.5]">{TRAINING_PAGE_TEXT}</p>
+            </div>
+            {trainingPageBody}
+          </main>
+        </Surface>
+      )}
       {tableOverlay && (
         tableOverlay.kind === "training" ? (
           <TrainingTableOverlay

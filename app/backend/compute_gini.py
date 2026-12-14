@@ -82,7 +82,8 @@ def _node_impurity_score(df):
     if total == 0:
         return 0.0
 
-    return (carnivores * herbivores) / total
+    # Gini impurity of the group: 1 - p² - q² = 2·c·h / n².
+    return (2 * carnivores * herbivores) / (total * total)
 
 ## Changed the main to run to be able to call it with FASTAPI  
 def _payload_from_stdin():

@@ -16,8 +16,12 @@ def gini_impurity(df_yes:pd.DataFrame, df_no:pd.DataFrame):
     D = df_no[df_no["régime_alimentaire"] == "carnivore"].shape[0]
     if A + B == 0 or C + D == 0:
         return float("inf")
-    else:
-        return ((A * B) / (A + B)) + ((C * D) / (C + D))
+    # Weighted Gini impurity of the split: each group's Gini (1 - p² - q²,
+    # which is 2·a·b / n² for a group of n) weighted by its share n / N. The
+    # sum below is the same up to the factor 2 / N, which keeps the values
+    # between 0 and 0.5 and the same order of the questions as before.
+    total = A + B + C + D
+    return (2 / total) * (((A * B) / (A + B)) + ((C * D) / (C + D)))
 
 
 

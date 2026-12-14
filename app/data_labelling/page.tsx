@@ -9,6 +9,7 @@ import {
   type DataLabellingTutorialStep,
 } from "@/app/components";
 import { logScreen, markCollectionStepStart } from "@/app/lib/experimentCollection";
+import { readPlace } from "@/app/lib/studyPlace";
 import { conditionForStep, dataExposure, useExperimentCondition } from "@/app/lib/experimentCondition";
 
 export default function DataLabellingInstructions() {
@@ -16,7 +17,8 @@ export default function DataLabellingInstructions() {
   const condition = conditionForStep(experimentCondition, "data_labelling");
   const exposure = dataExposure(experimentCondition);
   const labellingMode = exposure === "exposed" ? "attributed" : exposure === "hidden" ? "hidden" : "stamped";
-  const [isInstructionsOpen, setIsInstructionsOpen] = useState(true);
+  // After a reload in the middle of the sheets (C4 to C7), straight back to them.
+  const [isInstructionsOpen, setIsInstructionsOpen] = useState(() => readPlace("sheetsRead") === undefined);
   const [tutorialStep, setTutorialStep] = useState<DataLabellingTutorialStep>(null);
   const [hasStartedTutorial, setHasStartedTutorial] = useState(false);
   const openInstructions = () => {
@@ -27,7 +29,8 @@ export default function DataLabellingInstructions() {
   const closeInstructions = () => {
     setIsInstructionsOpen(false);
 
-    if (!hasStartedTutorial) {
+    // C1 to C3 only: in C4 to C7 Prof. Morel has just said it, and the page shows it.
+    if (!hasStartedTutorial && labellingMode === "stamped") {
       setTutorialStep(1);
       setHasStartedTutorial(true);
     }

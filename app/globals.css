@@ -4,6 +4,8 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  /* The pages are drawn for a light screen only, also on a computer in dark mode. */
+  color-scheme: light;
 }
 
 @theme inline {
@@ -13,15 +15,25 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+/* Step pages: the dig-site picture, softened and warmed so the panels on top
+   stay easy to read. */
+.page-backdrop {
+  background:
+    linear-gradient(rgba(36, 27, 20, 0.5), rgba(36, 27, 20, 0.5)),
+    url("/background-soft.jpg") center / cover no-repeat,
+    #3a3128;
+}
+
+/* Start page: its own picture, treated the same way. */
+.home-backdrop {
+  background:
+    linear-gradient(rgba(36, 27, 20, 0.35), rgba(36, 27, 20, 0.35)),
+    url("/home_background-soft.jpg") center / cover no-repeat,
+    #3a3128;
 }

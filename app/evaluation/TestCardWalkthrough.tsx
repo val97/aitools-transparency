@@ -1,46 +1,30 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@heroui/react";
-import { GoGear } from "react-icons/go";
+import { ClosedProgramRun, useProgramRun } from "@/app/modelling/ClosedProgramRun";
 import { DietTag } from "@/app/components/DietTag";
 import { logAction } from "@/app/lib/experimentCollection";
+import { readPlace, savePlace } from "@/app/lib/studyPlace";
 import { RIGHT_COLOR, WRONG_COLOR } from "@/app/lib/uiStyle";
-import { ModelTreeView } from "@/app/modelling/ModelReveal";
-import { type TrainingTableRow } from "@/app/modelling/tableRows";
+import { ModelTreeView, useTreePath } from "@/app/modelling/ModelReveal";
+import { RealDietBack, TestProgress, useOneByOneTest } from "@/app/modelling/OneByOneTest";
 import { type WhiteBoxTreeNode } from "@/app/modelling/trainingState";
-import { whiteBoxPathForRow } from "@/app/modelling/whiteBoxTree";
 
 export type TestRow = Record<string, string | number | boolean | undefined>;
 
 const LABEL_COLUMN = "régime_alimentaire";
 const PREDICTION_COLUMN = "régime_alimentaire_prédit";
-const PANEL_CLASS_NAME = "flex flex-col gap-[12px] rounded-[20px] bg-white p-[20px] shadow-[0_2px_8px_rgba(0,0,0,0.06),0_14px_28px_rgba(0,0,0,0.08)]";
-
-function formatValue(value: string | number | boolean | undefined) {
-  const text = String(value ?? "");
-
-  if (text.toLowerCase() === "true") {
-    return "vrai";
-  }
-
-  if (text.toLowerCase() === "false") {
-    return "faux";
-  }
-
-  return text;
-}
 
 export function DietBadge({ diet, small = false }: { diet: string; small?: boolean }) {
   return <DietTag diet={diet} size={small ? "sm" : "md"} />;
 }
 
 // Whether the program's answer was right, in words as well as colour.
-function Verdict({ isCorrect, long = false }: { isCorrect: boolean; long?: boolean }) {
+function Verdict({ isCorrect }: { isCorrect: boolean }) {
   return (
     <span className="font-semibold" style={{ color: isCorrect ? RIGHT_COLOR.text : WRONG_COLOR.text }}>
-      {isCorrect ? "✓ " : "✗ "}
-      {long ? (isCorrect ? "Le programme a juste" : "Le programme se trompe") : isCorrect ? "Juste" : "Faux"}
+      {isCorrect ? "✓ Juste" : "✗ Faux"}
     </span>
   );
 }
@@ -86,64 +70,62 @@ export function TestResultsTable({ rows, showsMarks = true }: { rows: TestRow[];
   );
 }
 
-function HiddenModelCard({ prediction }: { prediction: string }) {
-  return (
-    <div className="flex min-w-0 flex-1 items-center justify-center rounded-[20px] bg-white/70 p-[12px]">
-      <article className="relative flex h-[200px] w-[275px] flex-col items-center justify-center gap-[12px] rounded-[20px] bg-white shadow-[0_2px_8px_rgba(0,0,0,0.06),0_14px_28px_rgba(0,0,0,0.08)]">
-        <GoGear aria-hidden="true" className="absolute left-[10px] top-[10px] size-[20px]" />
-        <GoGear aria-hidden="true" className="absolute right-[10px] top-[10px] size-[20px]" />
-        <GoGear aria-hidden="true" className="absolute bottom-[10px] left-[10px] size-[20px]" />
-        <GoGear aria-hidden="true" className="absolute bottom-[10px] right-[10px] size-[20px]" />
-        <h2 className="text-[24px] font-bold text-black">Programme</h2>
-        <p className="text-[14px] text-[#52525b]">Réponse du programme :</p>
-        <DietBadge diet={prediction} />
-      </article>
-    </div>
-  );
-}
+// How long the program's answer stays alone before the card turns over, then how
+// long the turned card stays. One dinosaur takes as long in every condition:
+// the closed program first "works" for about a second (useProgramRun).
+const ANSWER_MS = 1700;
+const TREE_ANSWER_MS = 2800;
+const VERDICT_MS = 1500;
 
-// C4 to C7 evaluation: the new dinosaurs arrive one card at a time. Each
-// card shows the dinosaur's data, the program's answer and the real diet.
-// C5 and C6 also see the dinosaur's path down the tree, with its own value
-// next to each question; C4 and C7 only the closed program.
+// C4 to C7 evaluation, part 1: one program, tested on 10 new dinosaurs, one
+// after the other. The program stays in place, the dinosaurs are a pile of
+// cards. For each: the card goes into the program, the program answers, the card
+// turns over and shows the real diet. No running total: counting is part 2's
+// task. C5 and C6 see the dinosaur's path down the tree, C4 and C7 the closed
+// program.
 export function TestCardWalkthrough({
   rows,
   features,
   treeNodes,
+  startsFinished = false,
   onComplete,
 }: {
   rows: TestRow[];
   features: string[];
   treeNodes?: WhiteBoxTreeNode[];
+  // Back from the score page: every dinosaur is already tested.
+  startsFinished?: boolean;
   onComplete: () => void;
 }) {
-  const [index, setIndex] = useState(0);
+  const [startCount] = useState(() =>
+    startsFinished ? rows.length : Math.min(readPlace("evalRevealed") ?? 0, rows.length),
+  );
+  const [index, setIndex] = useState(Math.max(0, startCount - 1));
   const row = rows[index];
-  const seenRows = rows.slice(0, index + 1);
-  const paths = useMemo(
-    () => (treeNodes ? rows.map((testRow) => whiteBoxPathForRow(testRow as TrainingTableRow, treeNodes)) : []),
-    [rows, treeNodes],
-  );
-  const dinosaursByLeaf = useMemo(() => {
-    const byLeaf = new Map<string, string[]>();
-
-    paths.slice(0, index + 1).forEach((path, rowIndex) => {
-      const leaf = path[path.length - 1];
-
-      if (leaf) {
-        byLeaf.set(leaf.id, [...(byLeaf.get(leaf.id) ?? []), String(rows[rowIndex]?.nom ?? "")]);
-      }
-    });
-
-    return byLeaf;
-  }, [index, paths, rows]);
-  const highlightedIds = useMemo(
-    () => new Set((paths[index] ?? []).map((node) => node.id)),
-    [index, paths],
-  );
   const rowName = row ? String(row.nom ?? "") : "";
+  const isRunning = useProgramRun(rowName, !treeNodes);
+  const { pick, testedCount, revealedCount, isRevealed, nextAction } = useOneByOneTest({
+    index,
+    setIndex,
+    count: rows.length,
+    startCount,
+    isAnswered: !isRunning,
+    answerMs: treeNodes ? TREE_ANSWER_MS : ANSWER_MS,
+    verdictMs: VERDICT_MS,
+    endLabel: "Calculer le score du programme",
+    onComplete,
+  });
+  // A card already turned over can be turned back, to read its data again.
+  const [frontShownFor, setFrontShownFor] = useState<string | null>(null);
+  const isFlipped = isRevealed && !isRunning && frontShownFor !== rowName;
+  const verdicts = rows
+    .slice(0, revealedCount)
+    .map((testRow) => testRow[PREDICTION_COLUMN] === testRow[LABEL_COLUMN]);
+  const treePath = useTreePath(row, treeNodes);
 
-  // One entry per dinosaur shown: its time runs until the next entry.
+  useEffect(() => savePlace("evalRevealed", revealedCount), [revealedCount]);
+
+  // One entry per dinosaur looked at: its time runs until the next entry.
   useEffect(() => {
     if (rowName) {
       logAction(`eval_card:${rowName}`, { skipRepeat: true });
@@ -156,61 +138,47 @@ export function TestCardWalkthrough({
 
   const prediction = String(row[PREDICTION_COLUMN] ?? "");
   const realDiet = String(row[LABEL_COLUMN] ?? "");
-  const isLastRow = index === rows.length - 1;
 
   return (
-    <div className="flex min-h-0 w-full flex-1 gap-[20px]">
-      <div className="flex min-w-0 flex-1 flex-col gap-[16px]">
-        <section className={PANEL_CLASS_NAME} aria-label="Nouveau dinosaure">
-          <div className="flex items-baseline justify-between gap-[16px]">
-            <h2 className="text-[20px] font-bold leading-[1.3] text-black">
-              Nouveau dinosaure : {String(row.nom ?? "")}
-            </h2>
-            <p className="text-[14px] font-medium text-[#71717a]">
-              Dinosaure {index + 1}/{rows.length}
-            </p>
-          </div>
-          <dl className="flex flex-wrap gap-x-[22px] gap-y-[4px] text-[14px]">
-            {features.map((feature) => (
-              <div key={feature} className="flex gap-[6px]">
-                <dt className="text-[#52525b]">{feature} :</dt>
-                <dd className="font-semibold text-[#18181b]">{formatValue(row[feature])}</dd>
-              </div>
-            ))}
-          </dl>
-          <div className="flex flex-wrap items-center gap-[10px] text-[15px] text-black">
-            <span>Réponse du programme :</span>
-            <DietBadge diet={prediction} />
-            <span className="ml-[12px]">Vrai régime :</span>
-            <DietBadge diet={realDiet} />
-            <span className="ml-[6px]"><Verdict isCorrect={prediction === realDiet} long /></span>
-          </div>
-        </section>
-        {treeNodes ? (
-          <ModelTreeView
-            nodes={treeNodes}
-            highlightedIds={highlightedIds}
-            dinosaursByLeaf={dinosaursByLeaf}
-            showsCounts={false}
-            focus={{ name: String(row.nom ?? ""), row }}
-          />
-        ) : (
-          <HiddenModelCard prediction={prediction} />
-        )}
+    <div className="flex min-h-0 w-full flex-1 flex-col justify-between gap-[clamp(8px,1.6dvh,20px)]">
+      <TestProgress
+        index={index}
+        names={rows.map((testRow) => String(testRow.nom ?? ""))}
+        onPick={pick}
+        testedCount={testedCount}
+        verdicts={verdicts}
+      />
+      <div className="flex min-h-0 flex-1 items-center">
+        <ClosedProgramRun
+          answer={prediction}
+          features={features}
+          isRunning={isRunning}
+          openProgram={
+            treeNodes && (
+              <ModelTreeView nodes={treeNodes} {...treePath} />
+            )
+          }
+          row={row}
+          pile={{
+            remaining: rows.length - 1 - index,
+            back: <RealDietBack name={rowName} realDiet={realDiet} />,
+            isFlipped,
+            onFlip: isRevealed && !isRunning ? () => setFrontShownFor(isFlipped ? rowName : null) : undefined,
+          }}
+          verdict={isRevealed ? prediction === realDiet : undefined}
+        />
       </div>
-
-      <aside className={`${PANEL_CLASS_NAME} w-[360px] shrink-0`}>
-        <p className="text-[16px] font-semibold text-black">Réponses du programme</p>
-        <div className="min-h-0 flex-1 overflow-auto">
-          <TestResultsTable rows={seenRows} showsMarks={false} />
-        </div>
+      <div className="flex shrink-0 justify-center">
         <Button
-          className="min-h-[40px] rounded-[22px] bg-[#006fee] px-[18px] text-[15px] font-medium text-white"
-          onPress={() => (isLastRow ? onComplete() : setIndex((current) => current + 1))}
+          className={`min-h-[50px] min-w-[320px] rounded-full border-2 border-[#006fee] px-[28px] text-[18px] font-semibold disabled:opacity-45 ${
+            nextAction.isMain ? "bg-[#006fee] text-white" : "bg-white text-[#0059c9]"
+          }`}
+          isDisabled={isRunning && nextAction.isMain}
+          onPress={nextAction.onPress}
         >
-          {isLastRow ? "Calculer le score du programme" : "Dinosaure suivant"}
+          {nextAction.label}
         </Button>
-      </aside>
+      </div>
     </div>
   );
 }

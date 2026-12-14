@@ -40,8 +40,15 @@ const SCREEN_LABELS: Record<string, string> = {
   run1_intro: "BN intro",
   run1_cards: "BN cartes",
   sheet_mid: "Feuille 2",
+  run1_discussion: "BN questions",
   run1_transition: "BN fin",
   mission: "Mission",
+  // Prof. Morel's greeting before step 1, then his transitions before steps
+  // 2 to 4 (C4 to C7).
+  mentor_greeting: "Mentor accueil",
+  bridge_2: "Mentor 1→2",
+  bridge_3: "Mentor 2→3",
+  bridge_4: "Mentor 3→4",
   data_labelling: "Fiches",
   feature_selection: "Caract.",
   data_preparation: "Données",
@@ -53,6 +60,7 @@ const SCREEN_LABELS: Record<string, string> = {
   evaluation: "Éval.",
   eval_cards: "Cartes",
   eval_accuracy: "Score",
+  eval_reflection: "Avis",
   sheet_post: "Feuille 3",
 };
 

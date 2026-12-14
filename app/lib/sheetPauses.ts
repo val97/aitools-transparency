@@ -39,7 +39,7 @@ export const PROBE_CARDS: Record<ProbeId, ProbeCard> = {
     id: "mystery",
     title: "Dinosaure mystère",
     subtitle: "Son nom n'est pas indiqué.",
-    values: { bipède: "False", "longueur (m)": "9.0", "poids (kg)": "3000", période: "Jurassique supérieur" },
+    values: { bipède: "False", "longueur (m)": "9.8", "poids (kg)": "3000", période: "Jurassique supérieur" },
     programAnswer: "herbivore",
   },
   // What is known about T. rex, or its values? One value changed.

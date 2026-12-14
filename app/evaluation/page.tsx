@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useState, useEffectEvent } from "react";
 import { Button, Surface as HeroSurface, Input, Tooltip } from "@heroui/react";
 import { useRouter } from "next/navigation";
 import { GoGear } from "react-icons/go";
@@ -39,7 +39,14 @@ import {
 import { readModelTrainingResult } from "@/app/modelling/trainingState";
 import { buildWhiteBoxPredictionRows } from "@/app/modelling/whiteBoxTree";
 import { DietTag } from "@/app/components/DietTag";
+import { STUDY_PAGE_CLASS, StudyFrame } from "@/app/components/StudyFrame";
+import { Column } from "@/app/modelling/ModelReveal";
 import { PAGE_BACKGROUND_CLASS } from "@/app/lib/uiStyle";
+import { TourTipContent } from "../components/TourTip";
+import { ink } from "@/app/components/sceneStyle";
+import { ScoreReflection } from "./ScoreReflection";
+import { isGuidedCondition } from "@/app/components/StepBridge";
+import { readPlace, savePlace } from "@/app/lib/studyPlace";
 import { TestCardWalkthrough, TestResultsTable } from "./TestCardWalkthrough";
 
 type AccuracyField = "correct" | "wrong" | "total" | "accuracy";
@@ -145,6 +152,32 @@ async function fetchBlackBoxPredictionRows(modelInput: ModelInput) {
   return payload.rows ?? [];
 }
 
+// The evaluation page's line, the same in every condition.
+// C4 to C7: the three pages of the evaluation.
+const CARD_PAGES = {
+  cards: {
+    step: "Partie 1 sur 3",
+    title: "Le programme face à 10 nouveaux dinosaures",
+    text: "Le programme n'a jamais vu ces dinosaures. Leur vrai régime est au dos des cartes : il ne le voit pas.",
+  },
+  accuracy: {
+    step: "Partie 2 sur 3",
+    title: "Le score du programme",
+    text: "Comptez les réponses justes, puis calculez le taux de bonnes réponses du programme.",
+  },
+  reflection: {
+    step: "Partie 3 sur 3",
+    title: "Ce programme peut-il nous aider ?",
+    text: "",
+  },
+};
+
+// C4 to C7: what to do now, like the training page. The score comes later.
+const GUIDED_EVALUATION_TEXT =
+  "Le programme va répondre pour 10 nouveaux dinosaures.";
+const EVALUATION_PAGE_TEXT =
+  "Le programme répond pour des dinosaures qui ne faisaient pas partie de l'entraînement. Calculez ensuite son taux de bonnes réponses.";
+
 function Surface({
   children,
   className = "",
@@ -200,15 +233,12 @@ function EvaluationTutorialTarget({
         />
       </div>
       <TutorialBackdrop onDismiss={onDismiss} />
-      <Tooltip.Content
-        className="z-[90] w-[360px] max-w-[360px] break-normal rounded-[14px] border border-[#dedee0] bg-white px-[14px] py-[12px] text-[15px] font-semibold leading-[1.35] text-[#24324a] shadow-[0_12px_28px_rgba(0,0,0,0.18)]"
+      <TourTipContent
+        label={label}
+        onDismiss={onDismiss}
         placement={placement}
-        showArrow
-        onClick={onDismiss}
-      >
-        <Tooltip.Arrow className="text-white [&_[data-slot=overlay-arrow]]:fill-white [&_[data-slot=overlay-arrow]]:stroke-[#dedee0]" />
-        <p>{label}</p>
-      </Tooltip.Content>
+        plainClassName="w-[360px] max-w-[360px] rounded-[14px] px-[14px] py-[12px] text-[15px] font-semibold"
+      />
     </Tooltip.Root>
   );
 }
@@ -276,6 +306,10 @@ function EvaluationModelCard({
   tutorialStep?: EvaluationTutorialStep;
   onTutorialDismiss?: () => void;
 }) {
+  // C4 to C7: a darker blue, easier to read.
+  const startClassName = isGuidedCondition(useExperimentCondition())
+    ? "bg-[#006fee] text-white hover:bg-[#0059c9]"
+    : "bg-[#0485f7] text-white hover:bg-[#006fee]";
   const gearClassName = `absolute size-[20px] text-[#18181b] ${isPredicting ? "animate-spin" : ""}`;
 
   const card = (
@@ -291,7 +325,7 @@ function EvaluationModelCard({
         className={`h-auto min-h-[48px] max-w-[220px] whitespace-normal rounded-full px-[16px] text-center text-[14px] font-medium leading-[1.2] ${
           hasPredicted || isPredicting
             ? "border border-[#dedee0] bg-white text-[#18181b]"
-            : "bg-[#0485f7] text-white hover:bg-[#006fee]"
+            : startClassName
         }`}
         isDisabled={hasPredicted || isPredicting}
         onPress={onPredict}
@@ -419,6 +453,40 @@ function CountInput({
   );
 }
 
+// The score page of C4 to C7: one line per count, the label next to its box.
+function CountRow({
+  ariaLabel,
+  autoFocus = false,
+  isInvalid = false,
+  label,
+  onChange,
+  value,
+}: {
+  ariaLabel: string;
+  autoFocus?: boolean;
+  isInvalid?: boolean;
+  label: string;
+  onChange: (value: string) => void;
+  value: string;
+}) {
+  return (
+    <label className="flex items-center justify-between gap-[12px] text-[15px] text-[#18181b]">
+      <span>{label}</span>
+      <Input
+        aria-label={ariaLabel}
+        autoFocus={autoFocus}
+        className={`h-[38px] w-[110px] shrink-0 rounded-[12px] border bg-white px-[10px] text-[15px] outline-none transition focus:border-[#006fee] ${
+          isInvalid ? "border-[#b42318] bg-[#fff1f1] ring-2 ring-inset ring-[#b42318]" : "border-[#c9c9cf]"
+        }`}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder="Nombre..."
+        type="number"
+        value={value}
+      />
+    </label>
+  );
+}
+
 function AccuracyScaffold({
   accuracy,
   correct,
@@ -428,6 +496,7 @@ function AccuracyScaffold({
   onTutorialDismiss = () => {},
   total,
   wrong,
+  stacked = false,
 }: {
   accuracy: string;
   correct: string;
@@ -437,6 +506,8 @@ function AccuracyScaffold({
   onTutorialDismiss?: () => void;
   total: string;
   wrong: string;
+  // C4 to C7: the two steps one above the other, each with its title above its card.
+  stacked?: boolean;
 }) {
   const countInputs = (
     <>
@@ -493,6 +564,54 @@ function AccuracyScaffold({
       </p>
     </div>
   );
+
+  if (stacked) {
+    const isInvalid = (field: AccuracyField) => invalidFields.has(answerKey("accuracy", field));
+    const counts = (
+      <Column fit number={1} title="Comptez dans le tableau :">
+        <CountRow
+          ariaLabel="Nombre de réponses justes du programme"
+          autoFocus
+          isInvalid={isInvalid("correct")}
+          label="Réponses justes (✓)"
+          onChange={(value) => onChange("correct", value)}
+          value={correct}
+        />
+      </Column>
+    );
+    const rate = (
+      <Column fit number={2} title="Calculez le taux de bonnes réponses du programme :">
+        <div className="flex flex-wrap items-center justify-center gap-[10px] py-[4px] text-[16px] font-semibold leading-[1.3] text-[#18181b]">
+          <span className="inline-flex flex-col items-center text-[14px] leading-[1.15]">
+            <span>réponses justes</span>
+            <span className="mt-[3px] w-full border-t border-[#18181b] pt-[3px] text-center">nombre de dinosaures</span>
+          </span>
+          <span>× 100 =</span>
+          <Input
+            aria-label="Taux de bonnes réponses du programme, en pourcentage"
+            className={`h-[38px] w-[90px] rounded-[12px] border bg-white px-[10px] text-[15px] outline-none transition focus:border-[#006fee] ${
+              isInvalid("accuracy") ? "border-[#b42318] bg-[#fff1f1] ring-2 ring-inset ring-[#b42318]" : "border-[#c9c9cf]"
+            }`}
+            onChange={(event) => onChange("accuracy", event.target.value)}
+            placeholder="Taux"
+            type="number"
+            value={accuracy}
+          />
+          <span>%</span>
+        </div>
+        <p className="text-[13px] leading-[1.4] text-[#52525b]">
+          Exemple : 8 réponses justes sur 20 dinosaures donnent 8 ÷ 20 × 100 = 40 %.
+        </p>
+      </Column>
+    );
+
+    return (
+      <section className="flex flex-col gap-[clamp(12px,2.5dvh,22px)]" aria-label="Calcul du score du programme">
+        {counts}
+        {rate}
+      </section>
+    );
+  }
 
   return (
     <section className="flex flex-col gap-[18px]" aria-label="Calcul du score du programme">
@@ -665,13 +784,15 @@ export default function EvaluationPage() {
   const [allCalculationsAreCorrect, setAllCalculationsAreCorrect] = useState(false);
   const [saveErrorMessage, setSaveErrorMessage] = useState<string | null>(null);
   const [isCheckingAnswers, setIsCheckingAnswers] = useState(false);
-  const [isInstructionsOpen, setIsInstructionsOpen] = useState(true);
+  // After a reload (C4 to C7), straight back to the page they were on.
+  const [isInstructionsOpen, setIsInstructionsOpen] = useState(() => readPlace("evalPage") === undefined);
   const [predictionRows, setPredictionRows] = useState<TestTableRow[] | null>(null);
   const [isPredicting, setIsPredicting] = useState(false);
   const [predictionErrorMessage, setPredictionErrorMessage] = useState<string | null>(null);
   const [tutorialStep, setTutorialStep] = useState<EvaluationTutorialStep>(null);
   const [hasStartedTutorial, setHasStartedTutorial] = useState(false);
-  const [cardPage, setCardPage] = useState<"cards" | "accuracy" | null>(null);
+  const [cardPage, setCardPage] = useState<"cards" | "accuracy" | "reflection" | null>(null);
+  const [hasTestedAllCards, setHasTestedAllCards] = useState(false);
   const isCardEvaluation = evaluatesCardByCard(experimentCondition);
 
   const modelInput = resolveModelInput({
@@ -734,9 +855,16 @@ export default function EvaluationPage() {
   const closeInstructions = () => {
     setIsInstructionsOpen(false);
 
-    if (!hasStartedTutorial) {
+    // C1 to C3 only: in C4 to C7 the pages' own lines say it.
+    if (!hasStartedTutorial && !isCardEvaluation) {
       setTutorialStep("test-data");
       setHasStartedTutorial(true);
+    }
+
+    // C4 to C7: Prof. Morel has just said the program is going to answer, so it
+    // starts straight away. If it fails, the page shows why, with its button.
+    if (isCardEvaluation) {
+      void predictModel();
     }
   };
 
@@ -788,7 +916,6 @@ export default function EvaluationPage() {
       [field]: value,
     }));
   };
-  // No reflection questions in the trial run: they are on the pre/post sheet.
   const canFinishEvaluation = allCalculationsAreCorrect;
   const hasPredicted = predictionRows !== null;
   const predictModel = async () => {
@@ -817,8 +944,11 @@ export default function EvaluationPage() {
       setPredictionRows(rows);
 
       if (isCardEvaluation) {
-        setTutorialStep(null);
-        setCardPage("cards");
+        const place = readPlace("evalPage") ?? "cards";
+
+        setHasTestedAllCards(place !== "cards");
+        setCardPage(place);
+        savePlace("evalPage", place);
       }
     } catch (error) {
       setPredictionRows(null);
@@ -826,6 +956,21 @@ export default function EvaluationPage() {
     } finally {
       setIsPredicting(false);
     }
+  };
+  // After a reload the answers have to be worked out again, without a click.
+  const resumeEvaluation = useEffectEvent(() => {
+    if (isCardEvaluation && !isInstructionsOpen) {
+      void predictModel();
+    }
+  });
+
+  useEffect(() => {
+    resumeEvaluation();
+  }, [modelInputKey, isCardEvaluation]);
+
+  const goToCardPage = (page: keyof typeof CARD_PAGES) => {
+    setCardPage(page);
+    savePlace("evalPage", page);
   };
   const verifyAnswers = async () => {
     if (!predictionRows) {
@@ -842,7 +987,10 @@ export default function EvaluationPage() {
       const expected = computeExpectedAnswers(predictionRows);
       const nextInvalidFields = new Set<string>();
 
-      (["correct", "wrong", "total"] as const).forEach((field) => {
+      // C4 to C7 only count the right answers.
+      const countedFields = isCardEvaluation ? (["correct"] as const) : (["correct", "wrong", "total"] as const);
+
+      countedFields.forEach((field) => {
         if (!isCountCorrect(accuracyInputs[field], expected.accuracy[field])) {
           nextInvalidFields.add(answerKey("accuracy", field));
         }
@@ -858,8 +1006,16 @@ export default function EvaluationPage() {
       setVerificationMessage(
         nextInvalidFields.size === 0
           ? "Vos calculs sont corrects."
-          : "Certains de vos calculs semblent faux. Les cases concernées sont en rouge.",
+          : isCardEvaluation
+            ? nextInvalidFields.has(answerKey("accuracy", "correct"))
+              ? "Recomptez les ✓ du tableau."
+              : "Le nombre est juste. Refaites le calcul du taux."
+            : "Certains de vos calculs semblent faux. Les cases concernées sont en rouge.",
       );
+
+      if (isCardEvaluation && nextInvalidFields.size === 0) {
+        goToCardPage("reflection");
+      }
     } catch (error) {
       setAllCalculationsAreCorrect(false);
       setVerificationMessage(error instanceof Error ? error.message : "Une erreur est survenue.");
@@ -867,6 +1023,7 @@ export default function EvaluationPage() {
       setIsCheckingAnswers(false);
     }
   };
+  // The reflection questions are answered aloud (recorded), so no text is saved.
   const saveAndFinish = async () => {
     if (!predictionRows) {
       setSaveErrorMessage("Faites d'abord répondre le programme.");
@@ -919,12 +1076,15 @@ export default function EvaluationPage() {
       title="Consignes"
       onClose={closeInstructions}
       step={4}
+      bridgeStep={4}
     >
       <EvaluationInstructionsContent />
     </ActivityInstructionsOverlay>
   );
 
   if (cardPage && predictionRows) {
+    const { correct, accuracy } = computeExpectedAnswers(predictionRows).accuracy;
+    const pageText = CARD_PAGES[cardPage];
     const verificationLine = verificationMessage && (
       <p
         className={`text-[14px] font-medium ${
@@ -936,51 +1096,77 @@ export default function EvaluationPage() {
     );
 
     return (
-      <div className={`relative flex h-dvh w-full items-center justify-center overflow-hidden p-[40px] text-[#18181b] ${PAGE_BACKGROUND_CLASS}`}>
-        <ActivityInstructionsButton onPress={openInstructions} />
-        <Surface className="relative flex h-full w-full max-w-[1351px] flex-col gap-[16px] p-[32px]">
-          <div className="w-full text-black">
-            <h1 className="text-[24px] font-bold leading-[1.34]">
-              {cardPage === "cards" ? "Évaluation : de nouveaux dinosaures" : "Le score du programme"}
-            </h1>
-            <p className="mt-[6px] w-full text-[16px] leading-[1.5]">
-              {cardPage === "cards"
-                ? "Ces 10 dinosaures ne faisaient pas partie des données d'entraînement. Pour chacun, regardez la réponse du programme et comparez-la avec son vrai régime."
-                : "Comptez les réponses justes et fausses du programme sur ces 10 nouveaux dinosaures, puis calculez son taux de bonnes réponses. Ce score est celui du programme, pas le vôtre."}
-            </p>
-          </div>
-
+      <div className={STUDY_PAGE_CLASS}>
+        <ActivityInstructionsButton
+          onPress={openInstructions}
+          progress={pageText.step}
+          step={4}
+        />
+        {/* Part 3 is told by Prof. Morel, like the scenes. */}
+        {cardPage === "reflection" ? (
+          <ScoreReflection
+            title={pageText.title}
+            rows={predictionRows}
+            correct={correct}
+            accuracy={accuracy}
+            actions={
+              <>
+                {saveErrorMessage && <p className="text-[14px] font-medium text-[#b42318]">{saveErrorMessage}</p>}
+                <Button className={ink.secondaryButton} onPress={() => goToCardPage("accuracy")}>
+                  Retour
+                </Button>
+                <Button className={ink.button} onPress={saveAndFinish}>
+                  Enregistrer et terminer
+                </Button>
+              </>
+            }
+          />
+        ) : (
+        <StudyFrame text={pageText.text} title={pageText.title}>
           {cardPage === "cards" && (
             <TestCardWalkthrough
               rows={predictionRows}
               features={modelInput.features}
               treeNodes={revealsModelAfterPredicting(experimentCondition) ? trainingResult?.whiteBoxTree : undefined}
+              startsFinished={hasTestedAllCards}
               onComplete={() => {
-                setCardPage("accuracy");
-                setTutorialStep("scaffold-counts");
+                setHasTestedAllCards(true);
+                goToCardPage("accuracy");
               }}
             />
           )}
 
           {cardPage === "accuracy" && (
-            <>
-              <div className="min-h-0 flex-1 overflow-auto rounded-[20px] bg-white px-[20px] py-[12px]">
-                <TestResultsTable rows={predictionRows} />
-              </div>
+            <form
+              className="flex min-h-0 w-full flex-1 flex-col gap-[16px]"
+              // Enter checks the calculation, like the button.
+              onSubmit={(event) => {
+                event.preventDefault();
+                void verifyAnswers();
+              }}
+            >
+              <div className="flex min-h-0 w-full flex-1 gap-[24px]">
+                <Column title="Réponses du programme">
+                  <div className="min-h-0 flex-1 overflow-auto">
+                    <TestResultsTable rows={predictionRows} />
+                  </div>
+                </Column>
+                <div className="flex w-[400px] shrink-0 flex-col">
               <AccuracyScaffold
+                stacked
                 accuracy={accuracyInputs.accuracy}
                 correct={accuracyInputs.correct}
                 invalidFields={invalidFields}
                 onChange={updateAccuracyInput}
-                tutorialStep={tutorialStep}
-                onTutorialDismiss={advanceTutorial}
                 total={accuracyInputs.total}
                 wrong={accuracyInputs.wrong}
               />
+                </div>
+              </div>
               <div className="flex flex-wrap items-center justify-between gap-[14px]">
                 <Button
                   className="min-h-[40px] rounded-[22px] border border-[#dedee0] bg-white px-[18px] text-[15px] font-medium text-[#18181b]"
-                  onPress={() => setCardPage("cards")}
+                  onPress={() => goToCardPage("cards")}
                 >
                   Retour
                 </Button>
@@ -989,49 +1175,23 @@ export default function EvaluationPage() {
                   <Button
                     className="min-h-[40px] rounded-[22px] bg-[#006fee] px-[18px] text-[15px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-45"
                     isDisabled={isCheckingAnswers}
-                    onPress={verifyAnswers}
+                    type="submit"
                   >
                     Vérifier mes calculs
                   </Button>
-                  {saveErrorMessage && (
-                    <p className="text-[14px] font-medium text-[#b42318]">{saveErrorMessage}</p>
-                  )}
-                  {canFinishEvaluation && (
-                    <Button
-                      className="min-h-[40px] rounded-[22px] bg-[#006fee] px-[18px] text-[15px] font-medium text-white"
-                      onPress={saveAndFinish}
-                    >
-                      Enregistrer et terminer
-                    </Button>
-                  )}
                 </div>
               </div>
-            </>
+            </form>
           )}
-
-        </Surface>
+        </StudyFrame>
+        )}
         {instructionsOverlay}
       </div>
     );
   }
 
-  return (
-    <div className={`relative flex min-h-dvh w-full items-center justify-center overflow-auto p-[40px] text-[#18181b] ${PAGE_BACKGROUND_CLASS}`}>
-      <ActivityInstructionsButton onPress={openInstructions} />
-      <Surface
-        className="relative flex min-h-[calc(100dvh-80px)] w-full max-w-[1351px] flex-col justify-center gap-[24px] overflow-auto p-[40px]"
-      >
-        <main className="relative flex w-full flex-col justify-center gap-[24px]">
-          <div className="w-full text-black">
-            <h1 className="text-[24px] font-bold leading-[1.34]">
-              Évaluation du programme
-            </h1>
-            <p className="mt-[9px] w-full text-[16px] leading-[1.5]">
-              Le programme répond pour des dinosaures qui ne faisaient pas partie de l&apos;entraînement.
-              Calculez ensuite son taux de bonnes réponses.
-            </p>
-          </div>
-
+  const evaluationPageBody = (
+    <>
           <section className="flex w-full items-center justify-center overflow-x-auto py-[18px]" aria-label="Programme à évaluer">
             <div className="flex min-w-max items-center justify-center">
               <div className="w-[545px] shrink-0">
@@ -1119,8 +1279,33 @@ export default function EvaluationPage() {
               </div>
             </>
           )}
-        </main>
-      </Surface>
+    </>
+  );
+
+  return (
+    <div
+      className={
+        isCardEvaluation
+          ? STUDY_PAGE_CLASS
+          : `relative flex min-h-dvh w-full items-center justify-center overflow-auto p-[40px] text-[#18181b] ${PAGE_BACKGROUND_CLASS}`
+      }
+    >
+      <ActivityInstructionsButton onPress={openInstructions} step={4} />
+      {isCardEvaluation ? (
+        <StudyFrame fill={false} text={GUIDED_EVALUATION_TEXT} title="Évaluation du programme">
+          {evaluationPageBody}
+        </StudyFrame>
+      ) : (
+        <Surface className="relative flex min-h-[calc(100dvh-80px)] w-full max-w-[1351px] flex-col justify-center gap-[24px] overflow-auto p-[40px]">
+          <main className="relative flex w-full flex-col justify-center gap-[24px]">
+            <div className="w-full text-black">
+              <h1 className="text-[24px] font-bold leading-[1.34]">Évaluation du programme</h1>
+              <p className="mt-[9px] w-full text-[16px] leading-[1.5]">{EVALUATION_PAGE_TEXT}</p>
+            </div>
+            {evaluationPageBody}
+          </main>
+        </Surface>
+      )}
       {tableOverlay && (
         <TestTableOverlay
           displayFeatures={evaluationDataFeatures}

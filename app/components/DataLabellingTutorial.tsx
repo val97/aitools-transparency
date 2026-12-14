@@ -3,6 +3,8 @@
 import { Tooltip } from "@heroui/react";
 import { type ReactNode } from "react";
 
+import { TourTipContent } from "./TourTip";
+
 export type DataLabellingTutorialStep = 1 | 2 | 3 | null;
 
 type DataLabellingTutorialHintProps = {
@@ -29,15 +31,12 @@ function TutorialBackdrop({ onDismiss }: { onDismiss: () => void }) {
 
 function TooltipBody({ label, onDismiss, placement = "top" }: DataLabellingTutorialHintProps) {
   return (
-    <Tooltip.Content
-      className="z-[90] w-[270px] max-w-[270px] break-normal rounded-[14px] border border-[#dedee0] bg-white px-[14px] py-[12px] text-[15px] font-semibold leading-[1.35] text-[#24324a] shadow-[0_12px_28px_rgba(0,0,0,0.18)]"
+    <TourTipContent
+      label={label}
+      onDismiss={onDismiss}
       placement={placement}
-      showArrow
-      onClick={onDismiss}
-    >
-      <Tooltip.Arrow className="text-white [&_[data-slot=overlay-arrow]]:fill-white [&_[data-slot=overlay-arrow]]:stroke-[#dedee0]" />
-      <p>{label}</p>
-    </Tooltip.Content>
+      plainClassName="w-[270px] max-w-[270px] rounded-[14px] px-[14px] py-[12px] text-[15px] font-semibold"
+    />
   );
 }
 

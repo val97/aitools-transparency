@@ -1,10 +1,10 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import Image from "next/image";
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { GoGear } from "react-icons/go";
 import { SheetPause } from "@/app/components/SheetPause";
+import { StudyPanel } from "@/app/components/StudyFrame";
 import { DietBadge } from "@/app/evaluation/TestCardWalkthrough";
 import {
   logAction,
@@ -17,8 +17,13 @@ import { ARCHAEOLOGIST_DIETS, PREPARED_FEATURES } from "@/app/lib/fixedData";
 import { MODEL_CONFIG } from "@/app/modelling/modelConfig";
 import { loadCsvTable, type Run1DataFile, type TrainingTableRow } from "@/app/modelling/tableRows";
 import { buildGreedyGiniTree, predictRowWithWhiteBoxTree } from "@/app/modelling/whiteBoxTree";
+import { GuidedCardWalkthrough, GuidedOpening } from "./GuidedRun1";
+import { MentalModelQuestions } from "./MentalModelQuestions";
+import { RunCard } from "./RunCard";
 
-// Run 1: a short black-box warm-up, identical for every condition, before the
+// Run 1: a short black-box warm-up, with the same program in every condition
+// (C4 to C7 see 3 of the 6 dinosaurs, told as another team's program and in the
+// activity's own look, GuidedRun1.tsx), before the
 // activity itself (Run 2), on each group's computer. Students
 // only see what the program answers, which gives a baseline of what they think
 // it does before any transparency (they write it on the paper sheet). The
@@ -35,22 +40,25 @@ import { buildGreedyGiniTree, predictRowWithWhiteBoxTree } from "@/app/modelling
 const CARDS_FILE: Run1DataFile = "run1/df_test.csv";
 const LABEL_COLUMN = "régime_alimentaire";
 const CARD_COUNT = 6;
+// C4 to C7: the first 3 only, an example with both answers.
+const GUIDED_CARD_COUNT = 3;
 
 // "sheet": the pause for the mid paper sheet, before the activity starts.
-type Stage = "intro" | "cards" | "sheet" | "transition";
+// "discussion" (C4 to C7): the same questions asked aloud by Prof. Morel.
+type Stage = "intro" | "cards" | "sheet" | "discussion" | "transition";
 type ShownCard = Run1Card & { row: TrainingTableRow };
 type Run1Program = { features: string[]; cards: ShownCard[] };
 
 const PRIMARY_BUTTON_CLASS_NAME =
   "rounded-full bg-[#006fee] px-8 py-3 text-sm font-semibold text-white transition hover:bg-[#0059c9] disabled:cursor-not-allowed disabled:bg-zinc-300";
 
-async function runProgram(): Promise<Run1Program> {
+async function runProgram(cardCount: number): Promise<Run1Program> {
   const features = PREPARED_FEATURES;
   const [cardsTable, nodes] = await Promise.all([
     loadCsvTable(CARDS_FILE),
     buildGreedyGiniTree({ features, labels: ARCHAEOLOGIST_DIETS, dataFile: MODEL_CONFIG.data }),
   ]);
-  const cards = cardsTable.rows.slice(0, CARD_COUNT).map<ShownCard>((row) => ({
+  const cards = cardsTable.rows.slice(0, cardCount).map<ShownCard>((row) => ({
     nom: row.nom,
     programAnswer: predictRowWithWhiteBoxTree(row, nodes),
     correctGroup: row[LABEL_COLUMN],
@@ -58,34 +66,6 @@ async function runProgram(): Promise<Run1Program> {
   }));
 
   return { features, cards };
-}
-
-const CARD_SOURCES = (name: string) => [`/data/run1/cards/${name}.png`, `/dino_sheets/${name}.png`];
-const CARD_ASPECT = "aspect-[636/904]";
-
-// The dinosaur's card, trying each source in turn.
-function RunCard({ name, className = "" }: { name: string; className?: string }) {
-  const sources = CARD_SOURCES(name);
-  const [sourceIndex, setSourceIndex] = useState(0);
-  const source = sources[sourceIndex];
-
-  return (
-    <div className={`relative ${CARD_ASPECT} overflow-hidden rounded-[18px] bg-[#f3eee7] shadow-[-7px_7px_4px_0px_rgba(0,0,0,0.25)] ${className}`}>
-      {source ? (
-        <Image
-          fill
-          unoptimized
-          alt={name}
-          className="object-cover"
-          sizes="320px"
-          src={source}
-          onError={() => setSourceIndex((current) => current + 1)}
-        />
-      ) : (
-        <div className="flex h-full items-center justify-center p-4 text-center text-xl font-bold text-zinc-700">{name}</div>
-      )}
-    </div>
-  );
 }
 
 // The program's answer, stamped on the card like the labels in the activity.
@@ -219,17 +199,25 @@ function CardWalkthrough({ cards, onComplete }: { cards: ShownCard[]; onComplete
   );
 }
 
-export function Run1Activity({ onComplete }: { onComplete: () => void }) {
+export function Run1Activity({
+  guidedTopBar,
+  onComplete,
+}: {
+  // C4 to C7: told by Prof. Morel, under this bar. Left out in C1 to C3.
+  guidedTopBar?: ReactNode;
+  onComplete: () => void;
+}) {
+  const isGuided = guidedTopBar !== undefined;
   const [stage, setStage] = useState<Stage>("intro");
   const [program, setProgram] = useState<Run1Program | null>(null);
   const [hasFailed, setHasFailed] = useState(false);
 
   const loadProgram = useCallback(
     () =>
-      runProgram()
+      runProgram(isGuided ? GUIDED_CARD_COUNT : CARD_COUNT)
         .then(setProgram)
         .catch(() => setHasFailed(true)),
-    [],
+    [isGuided],
   );
 
   const retry = () => {
@@ -241,7 +229,7 @@ export function Run1Activity({ onComplete }: { onComplete: () => void }) {
   // other screens here. A layout effect, so the screen is logged before the
   // first card (children's effects run before their parent's).
   useLayoutEffect(() => {
-    if (stage === "cards" || stage === "transition") {
+    if (stage === "cards" || stage === "discussion" || stage === "transition") {
       logScreen(`run1_${stage}`);
     }
   }, [stage]);
@@ -253,7 +241,7 @@ export function Run1Activity({ onComplete }: { onComplete: () => void }) {
   }, [loadProgram]);
 
   if (hasFailed && stage === "cards") {
-    return (
+    const failure = (
       <div className="flex flex-col items-center gap-4 text-center">
         <p className="text-zinc-600">Le programme ne répond pas. Le serveur Python est-il lancé ?</p>
         <button className={PRIMARY_BUTTON_CLASS_NAME} onClick={retry} type="button">
@@ -261,29 +249,44 @@ export function Run1Activity({ onComplete }: { onComplete: () => void }) {
         </button>
       </div>
     );
+
+    return isGuided ? <StudyPanel className="max-w-[760px]">{failure}</StudyPanel> : failure;
   }
 
   if (stage === "intro") {
-    return <Intro cardNames={program?.cards.map((card) => card.nom) ?? []} onNext={() => setStage("cards")} />;
+    const cardNames = program?.cards.map((card) => card.nom) ?? [];
+    const showCards = () => setStage("cards");
+
+    return isGuided ? (
+      <GuidedOpening onNext={showCards} topBar={guidedTopBar} />
+    ) : (
+      <Intro cardNames={cardNames} onNext={showCards} />
+    );
   }
 
   if (stage === "cards" && program) {
-    return (
-      <CardWalkthrough
-        cards={program.cards}
-        onComplete={() => {
-          saveRun1End(
-            program.cards.map(({ nom, programAnswer, correctGroup }) => ({ nom, programAnswer, correctGroup })),
-            program.features,
-          );
-          setStage("sheet");
-        }}
-      />
+    const endCards = () => {
+      saveRun1End(
+        program.cards.map(({ nom, programAnswer, correctGroup }) => ({ nom, programAnswer, correctGroup })),
+        program.features,
+      );
+      // C4 to C7: Prof. Morel asks the questions, there is no sheet 2.
+      setStage(isGuided ? "discussion" : "sheet");
+    };
+
+    return isGuided ? (
+      <GuidedCardWalkthrough cards={program.cards} onComplete={endCards} />
+    ) : (
+      <CardWalkthrough cards={program.cards} onComplete={endCards} />
     );
   }
 
   if (stage === "sheet") {
     return <SheetPause pause="mid" onUnlock={() => setStage("transition")} />;
+  }
+
+  if (stage === "discussion" && program) {
+    return <MentalModelQuestions cards={program.cards} onDone={onComplete} />;
   }
 
   if (stage === "transition") {
@@ -297,5 +300,5 @@ export function Run1Activity({ onComplete }: { onComplete: () => void }) {
     );
   }
 
-  return <p className="text-zinc-500">Chargement…</p>;
+  return <p className={isGuided ? "text-white" : "text-zinc-500"}>Chargement…</p>;
 }

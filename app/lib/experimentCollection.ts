@@ -318,6 +318,12 @@ export function saveTrainedTree(trainedTree: TrainedTreeNode | null) {
   }));
 }
 
+// C4 to C7: what the group thinks happens inside the program, saved as soon as
+// they move on, before they see more of it.
+export function saveInsideAnswer(answer: string) {
+  updateExperimentCollection((currentCollection) => ({ ...currentCollection, BBModellingAnswers: answer }));
+}
+
 export function saveModelEnd(
   blackBoxAnswers: string | null,
   modelTrainingAccuracyPercent: number | null = null,

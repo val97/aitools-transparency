@@ -87,7 +87,7 @@ printTable(
 );
 console.log(
   "\naide = clics sur « Revoir les consignes », vérif = clics sur « Vérifier mes calculs »," +
-    "\ngini = questions ouvertes (page 3/3), dinos = dinosaures essayés (page 2/3). Total médian: groupes finis seulement.",
+    "\ngini = questions ouvertes (anciennes sessions), dinos = dinosaures essayés sur la page de l'arbre. Total médian: groupes finis seulement.",
 );
 
 if (withoutLog > 0) {

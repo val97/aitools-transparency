@@ -11,6 +11,8 @@ import {
   type ProbeCard,
   type SheetPauseId,
 } from "@/app/lib/sheetPauses";
+import { MentorStage } from "@/app/components/MentorStage";
+import { ink } from "@/app/components/sceneStyle";
 import { displayFeatureValue, splitFeatureName } from "@/app/modelling/ModelReveal";
 
 // A pause for the paper sheet: each person fills in their own sheet, the
@@ -55,7 +57,104 @@ function ProbeCardView({ card, number }: { card: ProbeCard; number: number }) {
   );
 }
 
-export function SheetPause({ pause, onUnlock }: { pause: SheetPauseId; onUnlock: () => void }) {
+// The same card in Prof. Morel's ink style (C4 to C7).
+function GuidedProbeCard({ card, number }: { card: ProbeCard; number: number }) {
+  return (
+    <article
+      className="flex flex-col gap-[4px] rounded-[18px] border-[3px] border-[#2b1d14] bg-white px-[14px] py-[7px] text-[#2b1d14] shadow-[0_5px_0_#2b1d14]"
+      data-probe={card.id}
+    >
+      <div className="flex items-center gap-[10px]">
+        <span className="grid size-[30px] shrink-0 place-items-center rounded-full bg-[#2b1d14] font-[family-name:var(--font-display)] text-[16px] font-extrabold text-[#fffaf0]">
+          {number}
+        </span>
+        <div className="min-w-0 leading-[1.2]">
+          <h2 className="text-[17px] font-semibold">{card.title}</h2>
+          {card.subtitle && <p className="text-[13px] text-[#5c4a3c]">{card.subtitle}</p>}
+        </div>
+      </div>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-[14px] text-[15px] leading-[1.4]">
+        {PREPARED_FEATURES.map((feature) => {
+          const realValue = card.changed?.feature === feature ? card.changed.realValue : null;
+
+          return (
+            <div className="contents" key={feature}>
+              <dt className="text-[#5c4a3c]">{splitFeatureName(feature).name}</dt>
+              <dd className="font-semibold">
+                <span className={realValue === null ? "" : "whitespace-nowrap rounded bg-[#ffe2a8] px-[6px]"}>
+                  {displayFeatureValue(feature, card.values[feature])}
+                </span>
+                {realValue !== null && (
+                  <span className="block text-[13px] font-normal leading-[1.3] text-[#7a4206]">
+                    en vrai : {displayFeatureValue(feature, realValue)}
+                  </span>
+                )}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </article>
+  );
+}
+
+// Only the researcher's code lets the group go on; goes in Prof. Morel's bubble
+// (C4 to C7).
+export function ResearcherCodeForm({ onUnlock }: { onUnlock: () => void }) {
+  const [code, setCode] = useState("");
+  const [isCodeWrong, setIsCodeWrong] = useState(false);
+
+  const unlock = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    if (code.trim() === RESEARCHER_CODE) {
+      onUnlock();
+      return;
+    }
+
+    setIsCodeWrong(true);
+    setCode("");
+  };
+
+  return (
+    <form className="flex flex-wrap items-center gap-[10px] text-[15px] text-[#5c4a3c]" onSubmit={unlock}>
+      <span role="status">
+        {isCodeWrong ? (
+          <strong className="text-[#a3231a]">Code incorrect.</strong>
+        ) : (
+          "Le chercheur vous dira quand continuer."
+        )}
+      </span>
+      <input
+        aria-label="Code du chercheur"
+        autoComplete="off"
+        className={`h-[44px] w-[92px] rounded-full border-[2.5px] border-[#2b1d14] bg-white px-[16px] text-[#2b1d14] ${ink.focus}`}
+        inputMode="numeric"
+        onChange={(event) => {
+          setCode(event.target.value);
+          setIsCodeWrong(false);
+        }}
+        placeholder="Code"
+        type="password"
+        value={code}
+      />
+      <button className={`${ink.secondaryButton} ${ink.focus}`} type="submit">
+        Continuer
+      </button>
+    </form>
+  );
+}
+
+export function SheetPause({
+  pause,
+  onUnlock,
+  isGuided = false,
+}: {
+  pause: SheetPauseId;
+  onUnlock: () => void;
+  // C4 to C7: Prof. Morel asks for the sheet, as in the scenes.
+  isGuided?: boolean;
+}) {
   const { screen, sheet } = SHEET_PAUSES[pause];
   const [areDinosaursShown, setAreDinosaursShown] = useState(false);
   const [code, setCode] = useState("");
@@ -82,6 +181,45 @@ export function SheetPause({ pause, onUnlock }: { pause: SheetPauseId; onUnlock:
     logAction(`${screen}:unlocked`);
     onUnlock();
   };
+
+  if (isGuided) {
+    return (
+      <MentorStage
+        actions={
+          <ResearcherCodeForm
+            onUnlock={() => {
+              logAction(`${screen}:unlocked`);
+              onUnlock();
+            }}
+          />
+        }
+        board={
+          areDinosaursShown ? (
+            <section aria-label="Dinosaures de la feuille" className="grid grid-cols-2 gap-x-[16px] gap-y-[12px]">
+              {PROBE_ORDER[pause].map((id, index) => (
+                <GuidedProbeCard card={PROBE_CARDS[id]} key={id} number={index + 1} />
+              ))}
+            </section>
+          ) : (
+            <div className="flex flex-col items-center gap-[18px] text-center">
+              <p className="text-[clamp(18px,1.5vw,22px)] text-[#2b1d14]">
+                Quand la feuille vous demande de regarder l&apos;écran, cliquez ici :
+              </p>
+              <button className={`${ink.button} ${ink.focus}`} onClick={showDinosaurs} type="button">
+                Afficher les dinosaures
+              </button>
+            </div>
+          )
+        }
+        text={
+          areDinosaursShown
+            ? "Pour chaque dinosaure : que va répondre le programme ? Répondez sur votre feuille."
+            : `On fait une pause. Chaque personne remplit maintenant sa propre ${sheet}.`
+        }
+        title={`Pause : ${sheet}`}
+      />
+    );
+  }
 
   return (
     <div className="flex w-full flex-col gap-6" data-sheet-pause={pause}>

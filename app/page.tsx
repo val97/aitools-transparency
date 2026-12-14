@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ConditionPicker, describeCondition } from "./components/ConditionPicker";
 import { HomeIdentificationField } from "./components/HomeIdentificationField";
@@ -10,12 +11,18 @@ import { type ValidIdentificationKeys } from "./components/key";
 import { logScreen, markRun2Start, startExperiment } from "./lib/experimentCollection";
 import { type ExperimentCondition, saveExperimentCondition } from "./lib/experimentCondition";
 import { clearSessionData } from "./lib/sessionReset";
+import { isGuidedCondition } from "./components/StepBridge";
 import { StepStrip } from "./components/StepVisuals";
-import { PAGE_BACKGROUND_CLASS } from "./lib/uiStyle";
+import { STUDY_PAGE_CLASS } from "./components/StudyFrame";
+import { StudyStartBar } from "./components/StudyNavBar";
+import { HOME_BACKGROUND_CLASS } from "./lib/uiStyle";
+import { GuidedPresentation } from "./run1/GuidedRun1";
 import { Run1Activity } from "./run1/Run1Activity";
 
 // Shown on the intro screen; change it if the sessions run longer or shorter.
 const ESTIMATED_MINUTES = 15;
+// C4 to C7, without sheet 3 and the interview. An estimate: check it in a pilot.
+const GUIDED_MINUTES = 20;
 
 // Plain introduction (adult version): what the activity is, its steps and its
 // length. Neutral wording: no "learn", "know" or "rule", like the paper sheets.
@@ -45,8 +52,10 @@ const START_MODES: { id: StartMode; label: string }[] = [
 ];
 
 export default function Home() {
+  const router = useRouter();
   const [stage, setStage] = useState<HomeStage>("identification");
   const [startMode, setStartMode] = useState<StartMode>("students");
+  const [isGuided, setIsGuided] = useState(false);
   const [testCondition, setTestCondition] = useState<ExperimentCondition | null>(null);
 
   const validateIdentification = (validatedKeys: ValidIdentificationKeys) => {
@@ -59,6 +68,7 @@ export default function Home() {
       keys: validatedKeys.keys,
     });
     logScreen("run1_intro");
+    setIsGuided(isGuidedCondition(validatedKeys.condition));
     setTestCondition(validatedKeys.group === "dev" ? validatedKeys.condition : null);
     setStage("run1");
   };
@@ -74,9 +84,40 @@ export default function Home() {
     setTestCondition(null);
   };
 
+  // C4 to C7: Prof. Morel tells the story from here on.
+  if (isGuided && stage !== "identification") {
+    const topBar = (
+      <StudyStartBar label="Pour commencer">
+        {testCondition && (
+          <p className="whitespace-nowrap" title={describeCondition(testCondition)}>
+            Mode test : <strong>{testCondition}</strong>
+            <button className="ml-[10px] font-semibold underline underline-offset-4" onClick={backToStart} type="button">
+              Changer
+            </button>
+          </p>
+        )}
+      </StudyStartBar>
+    );
+
+    return (
+      <div className={STUDY_PAGE_CLASS}>
+        {topBar}
+        {stage === "run1" ? (
+          <Run1Activity guidedTopBar={topBar} onComplete={startRun2} />
+        ) : (
+          <GuidedPresentation
+            minutes={GUIDED_MINUTES}
+            onNext={() => router.push("/data_labelling")}
+            topBar={topBar}
+          />
+        )}
+      </div>
+    );
+  }
+
   return (
     <div
-      className={`flex min-h-screen items-center justify-center p-6 text-zinc-900 ${PAGE_BACKGROUND_CLASS}`}
+      className={`flex min-h-screen items-center justify-center p-6 text-zinc-900 ${HOME_BACKGROUND_CLASS}`}
     >
       <main className={`mx-auto flex w-full ${
         stage === "identification" && startMode === "sessions" ? "max-w-[1400px]" : "max-w-4xl"

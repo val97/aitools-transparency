@@ -147,7 +147,7 @@ async function programChecks(): Promise<Check[]> {
             detail: `Prévus : ${EXPECTED_TRAINING_PERCENT} % et ${EXPECTED_TEST_PERCENT} %. Obtenus : ${trainingPercent} % et ${testPercent} %.`,
           },
       run1Names.length === RUN1_CARD_COUNT
-        ? { label: "Échauffement (Run 1)", status: "ok", detail: `${run1Names.length} dinosaures : ${run1Names.join(", ")}.` }
+        ? { label: "Échauffement (Run 1)", status: "ok", detail: `${run1Names.length} dinosaures : ${run1Names.join(", ")}. C4 à C7 : les 3 premiers.` }
         : {
             label: "Échauffement (Run 1)",
             status: "fail",

@@ -6,6 +6,8 @@ The dinosaurs and their order are set in `app/lib/sheetPauses.ts`. Keep each tab
 
 ## Feuille 2 (après l'échauffement)
 
+C1 to C3 only: C4 to C7 have no sheet 2 and see these dinosaurs only on sheet 3. Before the activity, Prof. Morel asks them 3 open questions aloud instead (`app/run1/MentalModelQuestions.tsx`).
+
 > **Regardez l'écran et cliquez sur « Afficher les dinosaures ».**
 >
 > Pour chacun des 4 dinosaures, que va répondre le programme ? Entourez une réponse, puis expliquez pourquoi en une phrase. Chaque personne répond pour elle-même.
@@ -38,7 +40,7 @@ What the program answers (current tree: Période : Jurassique supérieur ? → P
 
 | Card | Values shown | Program | Separates |
 |---|---|---|---|
-| Dinosaure mystère | Stegosaurus's: not bipedal, 9 m, 3 000 kg, Jurassique supérieur | herbivore | « Il ne peut pas répondre » (the program needs to know the dinosaur) vs an answer from the values |
+| Dinosaure mystère | Stegosaurus's: not bipedal, 9.8 m, 3 000 kg, Jurassique supérieur | herbivore | « Il ne peut pas répondre » (the program needs to know the dinosaur) vs an answer from the values |
 | Tyrannosaurus, Jurassique supérieur | T. rex's, with the period changed (real: Crétacé supérieur) | herbivore | « Carnivore, c'est un T. rex » (what is known about the dinosaur) vs the program's questions (the period) |
 | Styracosaurus | its own: not bipedal, 5.5 m, 2 700 kg, Crétacé supérieur | carnivore | « Herbivore » (the program knows the truth) vs the data: the archaeologists marked it carnivore by mistake, and its weight leads to the carnivore answer |
 | Parasaurolophus | bipedal, 9.5 m, 2 500 kg, Crétacé supérieur (like Lambeosaurus in the test set) | carnivore (wrong: herbivore) | Own knowledge of dinosaurs vs the program's questions (under 4 000 kg outside the Jurassique supérieur → carnivore) |

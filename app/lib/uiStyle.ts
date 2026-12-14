@@ -33,8 +33,11 @@ export const CLICKABLE_CARD_CLASS =
 export const SELECTED_CARD_CLASS = "border-2 border-[#006fee] bg-[#eaf3ff]";
 export const STATIC_CARD_CLASS = "cursor-default border-2 border-transparent";
 
-// Plain background instead of the jungle illustrations.
-export const PAGE_BACKGROUND_CLASS = "bg-[#e6e8ec]";
+// The dig-site picture behind every step page (softened, see globals.css).
+export const PAGE_BACKGROUND_CLASS = "page-backdrop";
+
+// The start page's own picture.
+export const HOME_BACKGROUND_CLASS = "home-backdrop";
 
 // Navigation buttons.
 export const PRIMARY_BUTTON_CLASS =

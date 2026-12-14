@@ -15,6 +15,8 @@ export type DinoName =
 type DinoVariant = DinoName | "Number";
 
 type DinoProps = {
+  // Another image of the sheet (C4 to C7 read their own Styracosaurus).
+  sheetSrc?: string;
   className?: string;
   dino?: DinoVariant;
   labelled1?: boolean;
@@ -100,7 +102,7 @@ function DinoLabel({ diet, size }: { diet: "herbivore" | "carnivore"; size: "Mai
   );
 }
 
-export function Dino({ className, dino = "Apatosaurus", labelled1 = false, diet, size = "Main", digit = "9" }: DinoProps) {
+export function Dino({ className, dino = "Apatosaurus", labelled1 = false, diet, size = "Main", digit = "9", sheetSrc }: DinoProps) {
   const resolvedSize = size === "Main" ? "Main" : size === "sm" ? "sm" : "md";
   const defaultClassNames = dino === "Number" ? "h-[255px] w-[180px]" : sizeStyles[resolvedSize].container;
   const shouldShowLabel = dino !== "Number" && labelled1 && resolvedSize !== "md";
@@ -118,7 +120,7 @@ export function Dino({ className, dino = "Apatosaurus", labelled1 = false, diet,
     <div className={className || `relative ${defaultClassNames}`} style={{ containerType: "inline-size" }}>
       {dino !== "Number" && (
         <div className={frameClassName}>
-          <Image fill alt={dino} className={imageClassName} sizes={imageSizes} src={dinoImages[dino]} />
+          <Image fill alt={dino} className={imageClassName} sizes={imageSizes} src={sheetSrc ?? dinoImages[dino]} />
         </div>
       )}
       {shouldShowLabel && <DinoLabel diet={diet ?? dinoDiets[dino]} size={resolvedSize} />}

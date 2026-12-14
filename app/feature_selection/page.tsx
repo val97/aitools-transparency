@@ -4,7 +4,12 @@ import { useEffect, useState } from "react";
 import { ActivityInstructionsOverlay, FeatureSelectionInstructionsContent } from "@/app/components";
 import { type FeatureSelectionTutorialStep } from "@/app/components/FeatureSelectionHints";
 import { logScreen, markCollectionStepStart } from "@/app/lib/experimentCollection";
-import { conditionForStep, dataExposure, readExperimentCondition, useExperimentCondition } from "@/app/lib/experimentCondition";
+import {
+  conditionForStep,
+  dataExposure,
+  readExperimentCondition,
+  useExperimentCondition,
+} from "@/app/lib/experimentCondition";
 import BlackBox from "./pageBB";
 import PreparedData from "./pagePrepared";
 import WhiteBox from "./pageWB";
@@ -14,6 +19,8 @@ export default function FeatureSelectionInstructions() {
   const condition = conditionForStep(experimentCondition, "feature_selection");
   const exposure = dataExposure(experimentCondition);
   const [isInstructionsOpen, setIsInstructionsOpen] = useState(true);
+  // C4 to C7: the page says it all, so the instructions only open when asked for.
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [tutorialStep, setTutorialStep] = useState<FeatureSelectionTutorialStep>(null);
   const [hasStartedTutorial, setHasStartedTutorial] = useState(false);
   const openInstructions = () => {
@@ -53,11 +60,15 @@ export default function FeatureSelectionInstructions() {
   if (exposure) {
     return (
       <>
-        <PreparedData exposure={exposure} onShowInstructions={openInstructions} />
-        {isInstructionsOpen && (
+        <PreparedData
+          exposure={exposure}
+          isBehindInstructions={isHelpOpen}
+          onShowInstructions={() => setIsHelpOpen(true)}
+        />
+        {isHelpOpen && (
           <ActivityInstructionsOverlay
             title="Consignes"
-            onClose={() => setIsInstructionsOpen(false)}
+            onClose={() => setIsHelpOpen(false)}
             step={2}
           >
             <p>
@@ -80,11 +91,7 @@ export default function FeatureSelectionInstructions() {
           onTutorialDismiss={advanceTutorial}
         />
         {isInstructionsOpen && (
-          <ActivityInstructionsOverlay
-            title="Consignes"
-            onClose={closeInstructions}
-            step={2}
-          >
+          <ActivityInstructionsOverlay title="Consignes" onClose={closeInstructions} step={2}>
             <FeatureSelectionInstructionsContent condition="WB" />
           </ActivityInstructionsOverlay>
         )}
@@ -101,11 +108,7 @@ export default function FeatureSelectionInstructions() {
           onTutorialDismiss={advanceTutorial}
         />
         {isInstructionsOpen && (
-          <ActivityInstructionsOverlay
-            title="Consignes"
-            onClose={closeInstructions}
-            step={2}
-          >
+          <ActivityInstructionsOverlay title="Consignes" onClose={closeInstructions} step={2}>
             <FeatureSelectionInstructionsContent condition="BB" />
           </ActivityInstructionsOverlay>
         )}

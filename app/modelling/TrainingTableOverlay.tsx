@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@heroui/react";
 import { DataTable, type SortConfig } from "@/app/components";
+import { useModalFocus } from "@/app/components/useModalFocus";
 import { logAction, logSort } from "@/app/lib/experimentCollection";
 import { type ModelDataFile } from "./modelConfig";
 import { type WhiteBoxSplitFilter } from "./trainingState";
@@ -15,16 +16,21 @@ const EMPTY_FILTERS: WhiteBoxSplitFilter[] = [];
 export function TrainingTableOverlay({
   dataFile,
   filters = EMPTY_FILTERS,
+  keepsFocus = false,
   onClose,
   subtitle,
   title = "Données d'entraînement",
 }: {
   dataFile: ModelDataFile;
   filters?: WhiteBoxSplitFilter[];
+  // C4 to C7: Tab stays in the window while it is open.
+  keepsFocus?: boolean;
   onClose: () => void;
   subtitle?: string;
   title?: string;
 }) {
+  const windowRef = useRef<HTMLElement | null>(null);
+  useModalFocus(windowRef, keepsFocus);
   const [headers, setHeaders] = useState<string[]>([]);
   const [rows, setRows] = useState<TrainingTableRow[]>([]);
   const [changedCells, setChangedCells] = useState<Set<string>>(new Set());
@@ -93,6 +99,7 @@ export function TrainingTableOverlay({
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/45 px-[32px] py-[32px] backdrop-blur-[2px]">
       <section
+        ref={windowRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="training-table-title"

@@ -68,7 +68,7 @@ export function ClosedProgramRun({
   const isNarrow = Boolean(openProgram);
   // The tree stays between the boxes; only on a very narrow window (under 800 px)
   // does it go under them, so they are lower.
-  const runHeight = isNarrow ? `${RUN_HEIGHT} max-[799px]:h-[132px]` : RUN_HEIGHT;
+  const runHeight = isNarrow ? "h-[clamp(180px,29dvh,320px)] max-[799px]:h-[132px]" : RUN_HEIGHT;
   const verdictColor = verdict === undefined || isRunning ? undefined : verdict ? RIGHT_COLOR : WRONG_COLOR;
   const cardClassName = `${RUN_BOX_CLASS} ${runHeight} gap-[6px] overflow-hidden border-[#006fee]`;
   const cardContent = features ? (

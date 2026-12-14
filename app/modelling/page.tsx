@@ -923,7 +923,7 @@ function ModellingPageContent() {
     return (
       <div className={STUDY_PAGE_CLASS}>
         <ActivityInstructionsButton onPress={openInstructions} progress={MODEL_REVEAL_PAGES.rules.step} step={3} />
-        <StudyFrame text={MODEL_REVEAL_PAGES.rules.text} title={MODEL_REVEAL_PAGES.rules.title}>
+        <StudyFrame growsWithContent text={MODEL_REVEAL_PAGES.rules.text} title={MODEL_REVEAL_PAGES.rules.title}>
           <TreeWalk
             rows={trainingResult.predictionRows}
             nodes={revealedTree}
@@ -1113,6 +1113,7 @@ function ModellingPageContent() {
         tableOverlay.kind === "training" ? (
           <TrainingTableOverlay
             dataFile={tableOverlay.dataFile}
+            keepsFocus={isGuidedCondition(experimentCondition)}
             onClose={() => {
               logAction("table_closed:training_data");
               setTableOverlay(null);

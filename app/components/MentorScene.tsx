@@ -7,6 +7,7 @@ import { logScreen, readExperimentCollection } from "@/app/lib/experimentCollect
 import { MENTOR_ART, MENTOR_NAME, MentorCharacter, type MentorMood } from "./Mentor";
 import { ink, sceneFontClassName } from "./sceneStyle";
 import { STUDY_NAV_HEIGHT, StudyNavBar } from "./StudyNavBar";
+import { useModalFocus } from "./useModalFocus";
 
 // A full-screen scene with Prof. Morel, used for the opening, the instructions
 // and the reveal at the end (C4 to C7). A line without screen
@@ -100,6 +101,8 @@ export function MentorScene({
   revealsPageOnLastLine?: boolean;
   onFinish: () => void;
 }) {
+  const sceneRef = useRef<HTMLElement | null>(null);
+  useModalFocus(sceneRef);
   const [lineIndex, setLineIndex] = useState(0);
   const [isClosing, setIsClosing] = useState(false);
   const line = status ? undefined : lines[lineIndex];
@@ -154,6 +157,7 @@ export function MentorScene({
           onFinish();
         }
       }}
+      ref={sceneRef}
       role="dialog"
       transition={{ duration: 0.25, ease: "easeOut" }}
     >
@@ -218,7 +222,7 @@ export function MentorScene({
                         {secondaryAction.label}
                       </Button>
                     )}
-                    <Button autoFocus className={ink.button} isDisabled={status?.kind === "loading"} onPress={advance}>
+                    <Button autoFocus data-main-button className={ink.button} isDisabled={status?.kind === "loading"} onPress={advance}>
                       {buttonLabel}
                     </Button>
                   </>

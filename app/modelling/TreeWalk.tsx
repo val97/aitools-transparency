@@ -89,8 +89,9 @@ export function TreeWalk({
         nodes={nodes}
         traveller={{ name: String(row.nom ?? ""), nodeId: node.id, value: valueAt(node, row) }}
       />
-      <div className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-[16px]">
+      <div className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-[16px] max-[799px]:grid-cols-2">
         <div>{back}</div>
+        <div className="max-[799px]:order-first max-[799px]:col-span-2">
         <TestProgress
           index={selectedIndex}
           names={rows.map((dino) => String(dino.nom ?? ""))}
@@ -100,6 +101,7 @@ export function TreeWalk({
           }}
           testedCount={testedCount}
         />
+        </div>
         <div className="flex justify-end">{next}</div>
       </div>
     </div>

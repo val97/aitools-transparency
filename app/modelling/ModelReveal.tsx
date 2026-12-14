@@ -161,8 +161,9 @@ export function formatGini(value: number) {
   return value.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-// White cards and elbow connectors, scaled down to fit the panel without
-// scrolling. Nothing in the tree can be clicked, so it all stays flat.
+// White cards and elbow connectors, scaled down to fit the panel. In a low
+// window (browser zoom) the tree keeps a readable size and the page scrolls.
+// Nothing in the tree can be clicked, so it all stays flat.
 const SURFACE_SHADOW =
   "shadow-[0_2px_8px_rgba(0,0,0,0.06),0_-6px_12px_rgba(0,0,0,0.03),0_14px_28px_rgba(0,0,0,0.08)]";
 
@@ -362,7 +363,7 @@ export function ModelTreeView({
   }, [nodes, highlightedIds, maxScale]);
 
   return (
-    <div ref={frameRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+    <div ref={frameRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden [@media(max-height:620px)]:min-h-[400px]">
       {rootNode && (
         <div
           ref={contentRef}

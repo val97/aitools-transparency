@@ -453,6 +453,9 @@ function CountInput({
   );
 }
 
+// What "Vérifier mes calculs" answers (C4 to C7), tied to the boxes to correct.
+const SCORE_MESSAGE_ID = "score-message";
+
 // The score page of C4 to C7: one line per count, the label next to its box.
 function CountRow({
   ariaLabel,
@@ -473,6 +476,8 @@ function CountRow({
     <label className="flex items-center justify-between gap-[12px] text-[15px] text-[#18181b]">
       <span>{label}</span>
       <Input
+        aria-describedby={isInvalid ? SCORE_MESSAGE_ID : undefined}
+        aria-invalid={isInvalid || undefined}
         aria-label={ariaLabel}
         autoFocus={autoFocus}
         className={`h-[38px] w-[110px] shrink-0 rounded-[12px] border bg-white px-[10px] text-[15px] outline-none transition focus:border-[#006fee] ${
@@ -588,6 +593,8 @@ function AccuracyScaffold({
           </span>
           <span>× 100 =</span>
           <Input
+            aria-describedby={isInvalid("accuracy") ? SCORE_MESSAGE_ID : undefined}
+            aria-invalid={isInvalid("accuracy") || undefined}
             aria-label="Taux de bonnes réponses du programme, en pourcentage"
             className={`h-[38px] w-[90px] rounded-[12px] border bg-white px-[10px] text-[15px] outline-none transition focus:border-[#006fee] ${
               isInvalid("accuracy") ? "border-[#b42318] bg-[#fff1f1] ring-2 ring-inset ring-[#b42318]" : "border-[#c9c9cf]"
@@ -1092,11 +1099,14 @@ export default function EvaluationPage() {
   if (cardPage && predictionRows) {
     const { correct, accuracy } = computeExpectedAnswers(predictionRows).accuracy;
     const pageText = CARD_PAGES[cardPage];
-    const verificationLine = verificationMessage && (
+    // Always on the page, so a screen reader announces the message when it comes.
+    const verificationLine = (
       <p
         className={`text-[14px] font-medium ${
           invalidFields.size === 0 ? "text-[#0a7f38]" : "text-[#b42318]"
         }`}
+        id={SCORE_MESSAGE_ID}
+        role="status"
       >
         {verificationMessage}
       </p>
@@ -1129,7 +1139,7 @@ export default function EvaluationPage() {
             }
           />
         ) : (
-        <StudyFrame text={pageText.text} title={pageText.title}>
+        <StudyFrame growsWithContent={cardPage === "cards"} text={pageText.text} title={pageText.title}>
           {cardPage === "cards" && (
             <TestCardWalkthrough
               rows={predictionRows}
